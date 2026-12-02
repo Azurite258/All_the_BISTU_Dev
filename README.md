@@ -1,32 +1,30 @@
 # All the BISTU · Dev 开发版
 
-**此版本仅做开发测试或特殊需求使用，若追求稳定完整请下载隔壁正式版**
-**https://github.com/Azurite258/All_the_BISTU**
+> **此仓库仅用于开发测试或特殊需求使用。追求稳定完整请下载正式版：**
+> **[→ All the BISTU](https://github.com/Azurite258/All_the_BISTU)**
 
-北京信息科技大学校园 App 的**精简分支**：只留「看课表 / 查学业」这条主线，
-把校园生活服务、AI 功能、电子课本全部砍掉，代码量和要维护的东西都少一大截。
+非官方项目，与学校无关。通过学校公开的登录流程读取**本人账号**的数据，不提供任何绕过认证的能力。
 
-> 非官方项目，与学校无关。通过学校公开的登录流程读取**本人账号**的数据，不提供任何绕过认证的能力。
+## 这个仓库是什么
 
-- **本仓库**：`All_the_BISTU_Dev` —— Lite 线的开发仓库，独立演进，不与主项目合并
-- **主项目**：[All the BISTU](https://github.com/Azurite258/All_the_BISTU) —— 功能全、迭代快（含生活页、超星学习通、AI 学习计划、电子课本）
-- **基线**：本仓库从主项目 `stable-0.22`（`d02ba3b`）裁剪而来
+正式版的**试验场**。两条产品线并行，都在这里：
 
-## 截图
+| 产品线 | 定位 | 状态 |
+|---|---|---|
+| **Lite 精简版** | 砍到只剩「课表 / 学业 / 提醒」，要的是轻、稳、一眼看懂 | ✅ `lite-0.2` 已发布 |
+| **Ultra 扩充测试版** | 在 Lite 基础上加实验性功能，验证还没定型的想法 | 🚧 规划中，尚未开工 |
 
-> 全部用内置测试账号截的，课程、学号、学分都是本地随机生成的假数据。
+**为什么要单独开一个仓库**：正式版得保证「装上就能用」，试验性的东西放这里折腾——
+新交互、激进的取舍、没验证过的接口——坏了不影响正式用户。
 
-| 课表 | 学习 |
-| :---: | :---: |
-| <img src="docs/screenshots/01-schedule.png" width="270" alt="课表"> | <img src="docs/screenshots/02-study.png" width="270" alt="学习"> |
-| 周视图：节次 / 上下课时间 / 教室 / 教师，左右滑切周 | 学期进度、今日上课概况、今日日程时间线 |
+两个仓库**独立演进**：不合并、也不互相 cherry-pick。Lite 从正式版的 `stable-0.22` 裁出来之后就走自己的路了。
 
-| 我的 | 外观 |
-| :---: | :---: |
-| <img src="docs/screenshots/03-profile.png" width="270" alt="我的"> | <img src="docs/screenshots/04-appearance.png" width="270" alt="外观"> |
-| 账号、外观入口、诊断日志、关于 | 六套界面风格、深浅主题、课程配色、字体档位、壁纸 |
+## Lite 版
 
-## 功能
+底部只留三个 tab（课表 / 学习 / 我的），把正式版里的生活服务、AI、电子课本整块拿掉。
+`applicationId` 是 `com.bistu.allthebistulite`，**可以和正式版同时装在手机上**，互不覆盖。
+
+### 功能
 
 | 模块 | 说明 |
 |---|---|
@@ -38,24 +36,27 @@
 | **提醒** | 课前提醒（AlarmManager 精确闹钟 + WorkManager 每日兜底）覆盖课程和自定义日程；另可把整学期课表写进系统日历 |
 | **外观** | 六套 UI 风格（原版 / 澎湃 / 线性 / 极简 / Material 3 / iOS 液态玻璃）、深浅主题、课程配色、字体档位、全局壁纸 |
 
-## 和主项目的区别
+### 与正式版的区别
 
-| | 主项目 | 本仓库（Lite） |
+| | 正式版 | Lite |
 |---|---|---|
 | 底部导航 | 课表 / 学习 / 生活 / 我的 | **课表 / 学习 / 我的** |
 | 生活页（一卡通、图书馆空座、空教室） | 有 | **移除** |
 | AI 学习计划（含 API Key 设置） | 有 | **移除** |
 | 电子课本（教材库 + PDF 阅读器） | 有 | **移除** |
 | 超星学习通、作业与考试页 | 有 | **移除**（基线版本里本来就没有） |
-| applicationId | `com.bistu.allthebistu` | `com.bistu.allthebistulite`（**可与主项目并存安装**） |
+| 桌面图标切换 / 自定义图标 | 有 | 无（模板默认图标） |
+| applicationId | `com.bistu.allthebistu` | `com.bistu.allthebistulite`（**可与正式版并存**） |
 | 版本号 | `alpha/beta/stable-0.2x` | `lite-0.x` |
 
-## 安装
+## 下载与安装
 
-到 [Releases](https://github.com/Azurite258/All_the_BISTU_Dev/releases) 下载最新的 `All-the-BISTU-Lite-vX.X.apk` 直接安装。
+- **只想日常用** → 去 [正式版](https://github.com/Azurite258/All_the_BISTU/releases)
+- **想试 Lite** → 本仓库 [Releases](https://github.com/Azurite258/All_the_BISTU_Dev/releases)，下载 `All-the-BISTU-Lite-vX.X.apk`
+- **Ultra** → 还没开工，别等
 
-- 需要 **Android 13（API 33）及以上**
-- Release 包用 Android Debug 证书签名（自用分发，不上架任何商店），因此可以覆盖安装同签名版本
+安装要求：**Android 13（API 33）及以上**。
+包用 Android Debug 证书签名（自用分发，不上架任何商店），所以能覆盖安装同签名的版本。
 
 ## 构建
 
@@ -106,7 +107,7 @@ app/src/main/java/com/bistu/allthebistu/
 - 本地存储：Room（课表缓存）、DataStore（设置）、`filesDir` 下的 JSON（课程改动快照）
 - 后台：WorkManager
 
-## 已知问题
+## 已知问题（Lite）
 
 诚实记录，都还没修：
 
@@ -117,10 +118,12 @@ app/src/main/java/com/bistu/allthebistu/
 4. 桌面图标还是模板默认的安卓机器人，没有做校徽 / 自定义图标。
 5. 横屏未适配，竖屏是唯一认真调过的方向。
 
-## 已知限制
+## 路线图
 
-- 学校接口没有公开文档，全部靠抓包与页面反推，随时可能失效。
-- 课表 / 学业 / 考试走真实接口；生活类服务（一卡通、空教室、图书座）本分支已移除。
+- **Lite `lite-0.x`**：先修上面 1–3 那三个交互问题，其余按需。
+- **Ultra**：方向未定，可能是把正式版里砍掉的模块以「实验形态」搬回来验证，也可能只做交互实验。
+  不承诺时间，也不承诺一定做。
+- **两边都不做**：自动签到、自动看视频、自动答题这类刷课功能；不引入服务器，数据只在本地。
 
 ## 测试账号
 

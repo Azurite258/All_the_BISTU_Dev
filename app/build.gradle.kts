@@ -18,8 +18,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // Lite 自己从 0.1 起算，不跟主项目的 alpha/beta 版本号走
-        versionCode = 1
-        versionName = "lite-0.1"
+        versionCode = 2
+        versionName = "lite-0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
