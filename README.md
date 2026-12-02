@@ -49,7 +49,7 @@
 
 ## 安装
 
-到 [Releases](https://github.com/Azurite258/All_the_BISTU_Dev/releases) 下载最新的 `All the BISTU-Lite-vX.X.apk` 直接安装。
+到 [Releases](https://github.com/Azurite258/All_the_BISTU_Dev/releases) 下载最新的 `All-the-BISTU-Lite-vX.X.apk` 直接安装。
 
 - 需要 **Android 13（API 33）及以上**
 - Release 包用 Android Debug 证书签名（自用分发，不上架任何商店），因此可以覆盖安装同签名版本
