@@ -1,4 +1,7 @@
-# All the BISTU · Dev（Lite 精简版）
+# All the BISTU · Dev 开发版
+
+**此版本仅做开发测试或特殊需求使用，若追求稳定完整请下载隔壁正式版**
+**https://github.com/Azurite258/All_the_BISTU**
 
 北京信息科技大学校园 App 的**精简分支**：只留「看课表 / 查学业」这条主线，
 把校园生活服务、AI 功能、电子课本全部砍掉，代码量和要维护的东西都少一大截。
