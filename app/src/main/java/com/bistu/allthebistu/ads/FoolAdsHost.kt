@@ -1,11 +1,27 @@
 package com.bistu.allthebistu.ads
 
+import android.net.Uri
+import android.widget.VideoView
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,44 +33,58 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.bistu.allthebistu.data.ads.AdContent
+import com.bistu.allthebistu.data.ads.AdCreative
+import com.bistu.allthebistu.data.ads.AdMedia
 import com.bistu.allthebistu.data.ads.AdPrefs
 import com.bistu.allthebistu.data.ads.AdState
-import com.bistu.allthebistu.data.ads.AdCreative
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 /**
- * 广告素材渲染：有图用图，没图就用 Compose 画一块彩色渐变占位。
- *
- * 等用户的图到位后，只要在 AdContent 里给对应广告位填 imageRes，
- * 这里会自动切成真图，不用改任何界面代码。
+ * 广告素材渲染：视频 > 图片 > 彩色占位。素材到位时只改 AdContent 的 imageRes/videoRes。
  */
 @Composable
 private fun AdArtwork(ad: AdCreative, modifier: Modifier = Modifier) {
-    val res = ad.imageRes
-    if (res != null) {
-        Image(
-            painter = androidx.compose.ui.res.painterResource(id = res),
+    when (val media = ad.media) {
+        is AdMedia.Video -> {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoURI(Uri.parse("android.resource://${ctx.packageName}/${media.resId}"))
+                        setOnPreparedListener { mp ->
+                            mp.isLooping = true
+                            start()
+                        }
+                    }
+                },
+                modifier = modifier.clip(RoundedCornerShape(12.dp))
+            )
+        }
+        is AdMedia.Image -> Image(
+            painter = painterResource(id = media.resId),
             contentDescription = ad.title,
-            modifier = modifier,
+            modifier = modifier.clip(RoundedCornerShape(12.dp)),
             contentScale = ContentScale.Crop
         )
-    } else {
-        Box(
+        AdMedia.Placeholder -> Box(
             modifier = modifier.background(Color(ad.placeholderColor)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "广告位招租\n（图还没到）",
+                text = "广告位招租\n（素材还没到）",
                 color = Color.White,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -64,7 +94,6 @@ private fun AdArtwork(ad: AdCreative, modifier: Modifier = Modifier) {
     }
 }
 
-/** 统一的小角标 */
 @Composable
 private fun AdBadge(text: String) {
     Box(
@@ -77,10 +106,8 @@ private fun AdBadge(text: String) {
 }
 
 /**
- * 摇一摇 / 开屏共用的全屏广告。
- *
- * [onDismiss] 只对摇一摇广告有意义；开屏广告靠倒计时自动关。
- * 那个「跳过」按钮会躲：前两次点击它自己跑掉，第三次才真的关。
+ * 全屏广告（开屏 / 摇一摇 / 插屏共用）。
+ * 「跳过」按钮前 4 次点击会跑偏并缩小，第 5 次才真关。
  */
 @Composable
 private fun FullScreenAd(
@@ -92,6 +119,7 @@ private fun FullScreenAd(
     var seconds by remember { mutableIntStateOf(countdownSeconds) }
     var escapeX by remember { mutableFloatStateOf(0f) }
     var escapeY by remember { mutableFloatStateOf(0f) }
+    var buttonScale by remember { mutableFloatStateOf(1f) }
     var clickCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -99,6 +127,11 @@ private fun FullScreenAd(
             for (i in countdownSeconds downTo 1) {
                 delay(1000)
                 seconds = i - 1
+                // 数到 2 时诈尸跳回 4，再数一遍
+                if (i == 3) {
+                    delay(1200)
+                    seconds = 4
+                }
             }
             onCountdownEnd()
         }
@@ -108,16 +141,18 @@ private fun FullScreenAd(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0B0B12))
-            .clickable(enabled = false) {},
+            // 吃掉所有触摸，避免点跳过按钮跑偏后误触下面的课表
+            .clickable(
+                enabled = true,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {},
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 角标
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AdBadge(ad.badge)
                 Spacer(Modifier.width(8.dp))
@@ -128,39 +163,26 @@ private fun FullScreenAd(
             Spacer(Modifier.height(20.dp))
             AdArtwork(
                 ad = ad,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                modifier = Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(18.dp))
             )
             Spacer(Modifier.height(24.dp))
-            Text(
-                text = ad.title,
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text(ad.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = ad.subtitle,
-                color = Color.White.copy(0.75f),
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center
-            )
+            Text(ad.subtitle, color = Color.White.copy(0.75f), fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(36.dp))
             Button(
                 onClick = {
                     clickCount++
-                    if (clickCount >= 3) {
+                    if (clickCount >= 5) {
                         onDismiss?.invoke()
                         onCountdownEnd()
                     } else {
-                        // 按钮每次点都会跑偏一点，第三次才让你关
-                        escapeX += Random.nextFloat() * 160f - 80f
-                        escapeY += Random.nextFloat() * 120f - 60f
+                        escapeX += Random.nextFloat() * 200f - 100f
+                        escapeY += Random.nextFloat() * 160f - 80f
+                        buttonScale = (buttonScale - 0.1f).coerceAtLeast(0.6f)
                     }
                 },
-                modifier = Modifier.offset(x = escapeX.dp, y = escapeY.dp),
+                modifier = Modifier.offset(x = escapeX.dp, y = escapeY.dp).scale(buttonScale),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = Color(0xFF222233)
@@ -169,9 +191,9 @@ private fun FullScreenAd(
                 Text(
                     when {
                         countdownSeconds > 0 && seconds > 0 -> "${ad.cta}（${seconds}）"
-                        clickCount == 1 -> "再点一次"
-                        clickCount == 2 -> "真的最后一次"
-                        else -> ad.cta
+                        clickCount == 0 -> ad.cta
+                        clickCount < 4 -> "再点一次（还差 ${5 - clickCount} 次）"
+                        else -> "最后一次，真关"
                     }
                 )
             }
@@ -180,17 +202,133 @@ private fun FullScreenAd(
 }
 
 /**
- * 右下角悬浮贴纸广告：能拖着走，但「×」很小而且会躲。
+ * 屏幕中间跳脸广告：不占满全屏，突然弹出，9 秒后自动消失，期间返回键被劫持。
+ */
+@Composable
+private fun PopUpAd(ad: AdCreative, onDismiss: () -> Unit) {
+    var appeared by remember { mutableStateOf(false) }
+    var jitter by remember { mutableFloatStateOf(0f) }
+    var taps by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) { appeared = true }
+    val scale by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0.5f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
+        label = "popup_scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(
+                enabled = true,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .width(320.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+                .padding(16.dp)
+                .scale(scale)
+                .graphicsLayer { rotationZ = jitter },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                AdBadge(ad.badge)
+                Text(
+                    "×", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable {
+                        taps++
+                        jitter = Random.nextFloat() * 12f - 6f
+                        if (taps >= 3) onDismiss()
+                    }
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            AdArtwork(
+                ad = ad,
+                modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp))
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(ad.title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text(ad.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { taps++; if (taps >= 3) onDismiss() },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) { Text(ad.cta) }
+        }
+    }
+}
+
+/**
+ * 点贴纸后弹出的视频广告页。没视频资源时显示占位，接口已留好。
+ */
+@Composable
+private fun VideoAdOverlay(ad: AdCreative, onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF08080E))
+            .clickable(
+                enabled = true,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+            AdBadge(ad.badge)
+            Spacer(Modifier.height(16.dp))
+            AdArtwork(
+                ad = ad,
+                modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp))
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(ad.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(ad.subtitle, color = Color.White.copy(0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onDismiss) { Text(ad.cta) }
+        }
+    }
+}
+
+/**
+ * 右下角悬浮贴纸：不停晃动 + 旋转，可拖动，点一下弹视频广告。
  */
 @Composable
 private fun StickerAd(onOpen: () -> Unit) {
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
-    var closeJitter by remember { mutableFloatStateOf(0f) }
+    val infinite = rememberInfiniteTransition(label = "sticker_shake")
+    val rotation by infinite.animateFloat(
+        initialValue = -12f, targetValue = 12f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sticker_rotation"
+    )
+    val bob by infinite.animateFloat(
+        initialValue = 0f, targetValue = -12f,
+        animationSpec = infiniteRepeatable(tween(360, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sticker_bob"
+    )
 
     Box(
         modifier = Modifier
-            .offset(x = offsetX.dp, y = offsetY.dp)
+            .offset(x = offsetX.dp, y = (offsetY + bob).dp)
+            .graphicsLayer { rotationZ = rotation }
             .size(78.dp)
             .clip(RoundedCornerShape(50))
             .background(Color(AdContent.sticker.placeholderColor))
@@ -203,38 +341,29 @@ private fun StickerAd(onOpen: () -> Unit) {
             .clickable(onClick = onOpen),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("点我", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Box(
-                modifier = Modifier
-                    .offset(x = closeJitter.dp)
-                    .size(20.dp)
-                    .clickable { closeJitter += 12f },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("×", color = Color.White.copy(0.8f), fontSize = 14.sp)
-            }
-        }
+        Text("点我", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 /**
- * 广告宿主：挂在 AppRoot 根层，负责开屏广告、摇一摇检测、悬浮贴纸。
- *
- * 所有广告都受 [AdState.adsEnabled] 控制，逃生开关一关就全消失。
+ * 广告宿主：挂 AppRoot 根层。开屏、摇一摇、中间跳脸、切 tab 插屏、假中奖、晃动贴纸、视频广告。
+ * 全部受 AdState.adsEnabled 控制。
  */
 @Composable
 fun FoolAdsHost() {
     val context = LocalContext.current
     val prefs = remember { AdPrefs(context) }
-    // 直接观察全局状态，不要在这里再存一份本地副本：
-    // 「关于」页连点版本号会把 AdState 置 false，本地副本不跟着变的话贴纸会赖着不走
     LaunchedEffect(Unit) { AdState.adsEnabled = prefs.adsEnabled }
     val enabled = AdState.adsEnabled
-    var showSplash by remember {
-        mutableStateOf(enabled && !prefs.splashShown)
-    }
+
+    var showSplash by remember { mutableStateOf(enabled && !prefs.splashShown) }
     var showShake by remember { mutableStateOf(false) }
+    var showPopUp by remember { mutableStateOf(false) }
+    var popUpAd by remember { mutableStateOf(AdContent.popUp) }
+    var showVideo by remember { mutableStateOf(false) }
+    var showInterstitial by remember { mutableStateOf(false) }
+    var interstitialAd by remember { mutableStateOf(AdContent.interstitial) }
+    var showWinner by remember { mutableStateOf(false) }
 
     DisposableEffect(enabled) {
         val detector = ShakeDetector { showShake = true }
@@ -242,40 +371,80 @@ fun FoolAdsHost() {
         onDispose { detector.unregister() }
     }
 
+    // 每隔 15~35 秒，屏幕中间跳一张 galgame 风格广告，9 秒后自动消失
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            delay(Random.nextLong(15_000, 35_000))
+            if (enabled && !showSplash && !showShake && !showVideo && !showInterstitial && !showWinner) {
+                popUpAd = AdContent.randomGal()
+                showPopUp = true
+                delay(9_000)
+                showPopUp = false
+            }
+        }
+    }
+
+    // 冷启动 20 秒后 70% 概率弹一次假中奖
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        delay(20_000)
+        if (enabled && Random.nextFloat() < 0.7f) showWinner = true
+    }
+
+    // 切 tab 35% 概率插屏
+    val tick = AdState.tabSwitchTick
+    LaunchedEffect(tick) {
+        if (tick > 0 && enabled && Random.nextFloat() < 0.35f) {
+            interstitialAd = AdContent.randomGal()
+            showInterstitial = true
+        }
+    }
+
+    val blocking = showSplash || showShake || showVideo || showInterstitial || showWinner || showPopUp
+    BackHandler(enabled = blocking) {
+        Toast.makeText(context, "返回键已被广告占用 :)", Toast.LENGTH_SHORT).show()
+    }
+
     if (!enabled) return
 
     AnimatedVisibility(visible = showSplash, enter = fadeIn(), exit = fadeOut()) {
         FullScreenAd(
             ad = AdContent.splash,
-            countdownSeconds = 3,
+            countdownSeconds = 5,
             onCountdownEnd = {
                 showSplash = false
                 prefs.splashShown = true
             }
         )
     }
-
     AnimatedVisibility(visible = showShake, enter = fadeIn(), exit = fadeOut()) {
-        FullScreenAd(
-            ad = AdContent.shake,
-            onDismiss = { showShake = false }
-        )
+        FullScreenAd(ad = AdContent.shake, onDismiss = { showShake = false })
+    }
+    AnimatedVisibility(visible = showVideo, enter = fadeIn(), exit = fadeOut()) {
+        VideoAdOverlay(ad = AdContent.videoAd, onDismiss = { showVideo = false })
+    }
+    AnimatedVisibility(visible = showInterstitial, enter = fadeIn(), exit = fadeOut()) {
+        FullScreenAd(ad = interstitialAd, onDismiss = { showInterstitial = false })
+    }
+    AnimatedVisibility(visible = showWinner, enter = fadeIn(), exit = fadeOut()) {
+        FullScreenAd(ad = AdContent.winner, onDismiss = { showWinner = false })
+    }
+    AnimatedVisibility(visible = showPopUp, enter = scaleIn(), exit = scaleOut()) {
+        PopUpAd(ad = popUpAd, onDismiss = { showPopUp = false })
     }
 
-    if (!showSplash && !showShake) {
+    if (!blocking) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(end = 12.dp, bottom = 180.dp),
+            modifier = Modifier.fillMaxSize().padding(end = 12.dp, bottom = 180.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
-            StickerAd(onOpen = { showShake = true })
+            StickerAd(onOpen = { showVideo = true })
         }
     }
 }
 
 /**
- * 页内横幅广告。放在课表页、学习页等地方。
+ * 页内横幅广告。
  */
 @Composable
 fun AdBanner(
@@ -294,15 +463,11 @@ fun AdBanner(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AdArtwork(
-            ad = ad,
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(8.dp))
-        )
+        AdArtwork(ad = ad, modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(ad.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(ad.title, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface)
             Text(ad.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AdBadge(ad.badge)

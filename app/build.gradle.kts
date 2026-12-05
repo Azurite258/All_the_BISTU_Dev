@@ -20,7 +20,7 @@ android {
         targetSdk = 37
         // 愚人节版自己从 0.1 起算，跟主程序和 Lite 的版本号体系都无关
         versionCode = 1
-        versionName = "fool-0.1"
+        versionName = "fool-0.1-gal"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

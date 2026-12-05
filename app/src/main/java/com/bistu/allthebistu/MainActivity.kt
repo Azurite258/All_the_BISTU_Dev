@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import com.bistu.allthebistu.ads.FoolAdsHost
+import com.bistu.allthebistu.data.ads.AdState
 import com.bistu.allthebistu.data.Source
 import com.bistu.allthebistu.data.prefs.AppFontScale
 import com.bistu.allthebistu.data.prefs.AppSettings
@@ -305,7 +306,11 @@ private fun AppRoot(
         // 悬浮导航栏（底部加 insets，避开手势导航条/虚拟按键）
         FloatingBottomBar(
             currentTab = currentTab,
-            onTabSelected = { currentTab = it },
+            onTabSelected = {
+                currentTab = it
+                // 愚人节：每次切 tab 都记一笔，FoolAdsHost 有概率弹插屏广告
+                AdState.tabSwitchTick++
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)

@@ -1,6 +1,7 @@
 package com.bistu.allthebistu.data.ads
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -13,4 +14,10 @@ import androidx.compose.runtime.setValue
  */
 object AdState {
     var adsEnabled by mutableStateOf(true)
+
+    /**
+     * Tab 切换计数器。MainActivity 每次切 tab 都会 +1，
+     * FoolAdsHost 观察它，有概率弹插屏广告——不用把广告代码塞进 MainActivity。
+     */
+    var tabSwitchTick by mutableIntStateOf(0)
 }
