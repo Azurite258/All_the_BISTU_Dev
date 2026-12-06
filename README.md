@@ -3,17 +3,21 @@
 > ⚠️ **整活版本，不是正式版。** 日常请用 [正式版](https://github.com/Azurite258/All_the_BISTU)；
 > 想看精简主线请去 [Dev 开发版](https://github.com/Azurite258/All_the_BISTU_Dev)。
 
-基于 **Dev 开发版**（`All_the_BISTU_Dev` @ `3246421`）单独拉的分支。
-**独立于主程序和 Dev**：单独目录、单独 `applicationId`、单独仓库、单独版本 `fool-0.1-gal`，
-三者可同时装在同一台手机上，互不覆盖。
+**代码位置**：本目录的提交推到 Dev 仓库的 [`fool` 分支](https://github.com/Azurite258/All_the_BISTU_Dev/tree/fool)，
+`main` 分支仍是 Lite 主线。本地工程目录独立（`Desktop\AndroidDevelop\aprilfools`），不和 Lite 的工作区混在一起。
 
-| | 主程序 | Dev / Lite | **本仓库** |
+**只改本地目录 + 单独 `applicationId`，不额外开仓库。** 版本 `fool-0.1-gal`，
+和正式版、Lite 版可以同时装在同一台手机上，互不覆盖。
+
+| | 主程序 | Dev / Lite（`main`） | **愚人节版（`fool` 分支）** |
 |---|---|---|---|
 | applicationId | `com.bistu.allthebistu` | `com.bistu.allthebistulite` | `com.bistu.allthebistu.aprilfools` |
 | 版本 | `alpha-0.28` 等 | `lite-0.x` | **`fool-0.1-gal`** |
 | 用途 | 正式发布 | 精简版 + Ultra 试验田 | **愚人节整活 / galgame 广告** |
 
-> 当前状态：**开发中，暂无 Release**。等广告图片/视频素材到位后再发版。
+> 当前状态：**开发中**。已在 Dev 仓库挂了预发布
+> [fool-0.1-gal](https://github.com/Azurite258/All_the_BISTU_Dev/releases/tag/fool-0.1-gal)，
+> 但广告图片/视频素材还没齐，暂不提供安装包，等素材到位后转正式发布。
 
 ## 广告清单
 
