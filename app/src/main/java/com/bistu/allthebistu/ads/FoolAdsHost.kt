@@ -89,22 +89,28 @@ private fun AdArtwork(ad: AdCreative, modifier: Modifier = Modifier, onClick: ((
                 modifier = m.clip(RoundedCornerShape(12.dp))
             )
         }
-        is AdMedia.Image -> Image(
-            painter = painterResource(id = media.resId),
-            contentDescription = ad.title,
-            modifier = m.clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Crop
-        )
+        is AdMedia.Image -> {
+            // 官方竖版封面（600x900）走 Crop 铺满；横版宣传图走 Fit，避免把人物裁掉。
+            val painter = painterResource(id = media.resId)
+            val intrinsic = painter.intrinsicSize
+            val ratio = if (intrinsic.height > 0f) intrinsic.width / intrinsic.height else 1f
+            Image(
+                painter = painter,
+                contentDescription = ad.title,
+                modifier = m.clip(RoundedCornerShape(12.dp)),
+                contentScale = if (ratio > 1.2f) ContentScale.Fit else ContentScale.Crop
+            )
+        }
         AdMedia.Placeholder -> Box(
             modifier = m.background(Color(ad.placeholderColor)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "广告位招租\n（素材还没到）",
-                color = Color.White,
-                fontSize = 14.sp,
+                text = "AD",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 15.sp,
                 textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Black
             )
         }
     }
@@ -181,7 +187,7 @@ private fun FullScreenAd(
             Spacer(Modifier.height(20.dp))
             AdArtwork(
                 ad = ad,
-                modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)),
+                modifier = Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(18.dp)),
                 onClick = if (hasLink) ({ openLink(context, ad.linkUrl) }) else null
             )
             Spacer(Modifier.height(20.dp))
@@ -289,7 +295,7 @@ private fun PopUpAd(ad: AdCreative, onDismiss: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             AdArtwork(
                 ad = ad,
-                modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)),
                 onClick = if (hasLink) ({ openLink(context, ad.linkUrl) }) else null
             )
             Spacer(Modifier.height(14.dp))
@@ -335,7 +341,7 @@ private fun AdPageOverlay(ad: AdCreative, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             AdArtwork(
                 ad = ad,
-                modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(14.dp)),
                 onClick = ({ openLink(context, ad.linkUrl) })
             )
             Spacer(Modifier.height(20.dp))
@@ -381,14 +387,15 @@ private fun StickerAd(onOpen: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .offset(y = bob.dp)
-            .graphicsLayer { rotationZ = rotation }
+            // 位移放进 graphicsLayer：不参与布局，不会因为每帧移动而让点击落空
+            .graphicsLayer {
+                rotationZ = rotation
+                translationY = bob
+            }
             .size(78.dp)
             .clip(RoundedCornerShape(50))
             .background(Color(AdContent.sticker.placeholderColor))
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onOpen() })
-            },
+            .clickable(onClick = onOpen),
         contentAlignment = Alignment.Center
     ) {
         Text("点我", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)

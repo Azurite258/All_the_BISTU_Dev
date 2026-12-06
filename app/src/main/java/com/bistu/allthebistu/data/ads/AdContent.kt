@@ -14,7 +14,7 @@ sealed interface AdMedia {
 /**
  * 一个广告位的内容。
  *
- * 素材接入点：`imageRes`（res/drawable）、`videoRes`（res/raw）、`linkUrl`（点击跳转的官网）。
+ * 素材接入点：`imageRes`（res/drawable）、`videoRes`（res/raw）、`linkUrl`（点击跳转的商店页）。
  */
 data class AdCreative(
     val id: String,
@@ -34,20 +34,30 @@ data class AdCreative(
             ?: AdMedia.Placeholder
 }
 
+/**
+ * 广告内容库。
+ *
+ * 图片全部是各作品在 Steam 商店的官方竖版封面（library_600x900），
+ * 点击跳对应的 Steam 商店页 —— 比官网稳，官网经常关站。
+ */
 object AdContent {
 
-    // ══════ 真实游戏广告（用户提供的素材） ══════
+    private const val STEAM = "https://store.steampowered.com/app/"
+
+    // ══════════════════════════════════════════
+    // 真实 galgame 广告（官方封面 + Steam 商店页）
+    // ══════════════════════════════════════════
 
     /** ATRI -My Dear Moments- */
     val atri = AdCreative(
         id = "atri",
         title = "欢迎购买高性能萝卜子",
         subtitle = "《ATRI -My Dear Moments-》现已发售",
-        cta = "前往官网",
+        cta = "前往商店",
         badge = "新作发售",
         placeholderColor = 0xFF64B5F6,
         imageRes = R.drawable.ad_atri,
-        linkUrl = "https://atri-mdm.com/"
+        linkUrl = "${STEAM}1230140/"
     )
 
     /** 爱上火车 / まいてつ */
@@ -55,18 +65,156 @@ object AdContent {
         id = "maitetsu",
         title = "欢迎来御一夜铁路游玩",
         subtitle = "《爱上火车》御一夜观光指南",
-        cta = "前往官网",
+        cta = "前往商店",
         badge = "圣地巡礼",
         placeholderColor = 0xFF8D6E63,
         imageRes = R.drawable.ad_maitetsu,
         linkUrl = "https://hikarifield.co.jp/maitetsu_lastrun/"
     )
 
-    /** 开屏广告随机从这两条里选 */
-    val realAds = listOf(atri, maitetsu)
+    /** 千恋＊万花（柚子社） */
+    val senren = AdCreative(
+        id = "senren",
+        title = "以恋结缘，与子偕老",
+        subtitle = "《千恋＊万花》—— 柚子社人气和风恋爱冒险",
+        cta = "前往商店",
+        badge = "和风",
+        placeholderColor = 0xFFF48FB1,
+        imageRes = R.drawable.ad_senren,
+        linkUrl = "${STEAM}1144400/"
+    )
 
-    // ══════ 整活广告位 ══════
+    /** 魔女的夜宴（Ciallo 出处） */
+    val witch = AdCreative(
+        id = "witch",
+        title = "Ciallo～(∠・ω< )⌒★",
+        subtitle = "《魔女的夜宴》—— 那句口头禅，你也会记住",
+        cta = "前往商店",
+        badge = "柚子社",
+        placeholderColor = 0xFFBA68C8,
+        imageRes = R.drawable.ad_witch,
+        linkUrl = "${STEAM}2458530/"
+    )
 
+    /** CLANNAD */
+    val clannad = AdCreative(
+        id = "clannad",
+        title = "团子、团子、团子大家族",
+        subtitle = "《CLANNAD》—— 一个关于小镇与家人的故事",
+        cta = "前往商店",
+        badge = "催泪神作",
+        placeholderColor = 0xFF81C784,
+        imageRes = R.drawable.ad_clannad,
+        linkUrl = "${STEAM}324160/"
+    )
+
+    /** Summer Pockets */
+    val summerp = AdCreative(
+        id = "summerp",
+        title = "夏天，还没有结束",
+        subtitle = "《Summer Pockets》—— 这座岛上藏着一个秘密",
+        cta = "前往商店",
+        badge = "夏日限定",
+        placeholderColor = 0xFF4FC3F7,
+        imageRes = R.drawable.ad_summerp,
+        linkUrl = "${STEAM}897220/"
+    )
+
+    /** 苍之彼方的四重奏 */
+    val aokana = AdCreative(
+        id = "aokana",
+        title = "在天空飞翔的少女",
+        subtitle = "《苍之彼方的四重奏》—— 反重力鞋与蓝天",
+        cta = "前往商店",
+        badge = "青春竞技",
+        placeholderColor = 0xFF4DD0E1,
+        imageRes = R.drawable.ad_aokana,
+        linkUrl = "${STEAM}1044620/"
+    )
+
+    /** 星空列车与白的旅行 */
+    val hoshizora = AdCreative(
+        id = "hoshizora",
+        title = "夜行列车，开往星空",
+        subtitle = "《星空列车与白的旅行》—— 一场说走就走的旅行",
+        cta = "前往商店",
+        badge = "治愈",
+        placeholderColor = 0xFF5C6BC0,
+        imageRes = R.drawable.ad_hoshizora,
+        linkUrl = "${STEAM}1567800/"
+    )
+
+    /** 沙耶之歌 */
+    val saya = AdCreative(
+        id = "saya",
+        title = "这个世界，看起来有点不一样",
+        subtitle = "《沙耶之歌》—— 虚渊玄的异色名作",
+        cta = "前往商店",
+        badge = "名作复刻",
+        placeholderColor = 0xFF26A69A,
+        imageRes = R.drawable.ad_saya,
+        linkUrl = "${STEAM}702050/"
+    )
+
+    /** 交响乐之雨 */
+    val symphonic = AdCreative(
+        id = "symphonic",
+        title = "雨声、琴声、还有她",
+        subtitle = "《交响乐之雨》—— 音乐与恋爱的协奏曲",
+        cta = "前往商店",
+        badge = "音乐",
+        placeholderColor = 0xFF7986CB,
+        imageRes = R.drawable.ad_symphonic,
+        linkUrl = "${STEAM}629650/"
+    )
+
+    /** STEINS;GATE */
+    val steinsgate = AdCreative(
+        id = "steinsgate",
+        title = "这一切，都是命运石之门的选择",
+        subtitle = "《STEINS;GATE》—— 那通改变过去的电话",
+        cta = "前往商店",
+        badge = "科幻神作",
+        placeholderColor = 0xFF90A4AE,
+        imageRes = R.drawable.ad_sg,
+        linkUrl = "${STEAM}412830/"
+    )
+
+    /** 9-nine- */
+    val ninenine = AdCreative(
+        id = "ninenine",
+        title = "异能、少女、还有这座城市",
+        subtitle = "《9-nine-》系列第一章，现在开篇",
+        cta = "前往商店",
+        badge = "系列作",
+        placeholderColor = 0xFFB39DDB,
+        imageRes = R.drawable.ad_ninenine,
+        linkUrl = "${STEAM}976390/"
+    )
+
+    /** 灰色的果实 */
+    val grisaia = AdCreative(
+        id = "grisaia",
+        title = "只有五个学生的学园",
+        subtitle = "《灰色的果实》—— 她们的过去，你想知道吗",
+        cta = "前往商店",
+        badge = "剧情向",
+        placeholderColor = 0xFF8D6E63,
+        imageRes = R.drawable.ad_grisaia,
+        linkUrl = "${STEAM}345610/"
+    )
+
+    /** 全部带图广告：开屏、贴纸广告页、跳脸池都会从这里抽 */
+    val realAds = listOf(
+        atri, maitetsu, senren, witch, clannad, summerp,
+        aokana, hoshizora, saya, symphonic, steinsgate, ninenine, grisaia
+    )
+
+    // ══════════════════════════════════════════
+    // 固定广告位
+    // ══════════════════════════════════════════
+
+    /** 摇一摇触发的全屏广告 */
     val shake = AdCreative(
         id = "shake",
         title = "夏日祭限定企划",
@@ -76,7 +224,7 @@ object AdContent {
         placeholderColor = 0xFF7E57C2
     )
 
-    /** 屏幕中间跳脸广告的兜底（会被随机池替换） */
+    /** 屏幕中间跳脸广告的兜底（实际会被随机池替换） */
     val popUp = AdCreative(
         id = "popup",
         title = "夏日、海风、还有她",
@@ -96,7 +244,7 @@ object AdContent {
         placeholderColor = 0xFF5C6BC0
     )
 
-    /** 点贴纸后弹出的广告页（优先展示真实游戏广告） */
+    /** 点贴纸后弹出的广告页兜底 */
     val videoAd = AdCreative(
         id = "video_ad",
         title = "限定动画 PV",
@@ -122,7 +270,7 @@ object AdContent {
         placeholderColor = 0xFF26A69A
     )
 
-    /** 右下角悬浮贴纸（会晃动，点开播广告） */
+    /** 右下角悬浮贴纸（会晃动，点开广告页） */
     val sticker = AdCreative(
         id = "sticker",
         title = "点我",
@@ -145,28 +293,50 @@ object AdContent {
         "22:00 洗漱并思考人生" to "第 13 节 · 人生台"
     )
 
+    // ══════════════════════════════════════════
+    // 纯文案梗广告（没图，靠配色和文案）
+    // ══════════════════════════════════════════
+
+    private val jokeAds = listOf(
+        AdCreative(
+            "joke_hayaku", "明明是我先来的", "《白色相簿2》名场面，懂的都懂",
+            "重温一遍", badge = "白学现场", placeholderColor = 0xFFEF9A9A
+        ),
+        AdCreative(
+            "joke_baseball", "来打棒球吧", "《Little Busters!》—— 青春、友情、还有一场比赛",
+            "加入球队", badge = "青春", placeholderColor = 0xFF81D4FA
+        ),
+        AdCreative(
+            "joke_gao", "Gao～", "《AIR》—— 那个夏天，那个约定",
+            "前往了解", badge = "Key社", placeholderColor = 0xFF80CBC4
+        ),
+        AdCreative(
+            "joke_save", "存档位不足，请删除一段回忆", "存储空间告急，是时候清理旧档了",
+            "管理存档", badge = "系统提示", placeholderColor = 0xFF9FA8DA
+        ),
+        AdCreative(
+            "joke_flag", "选项已锁定，Flag 已立", "有些选择按下去，就回不了头了",
+            "继续剧情", badge = "剧情分支", placeholderColor = 0xFFCE93D8
+        ),
+        AdCreative(
+            "joke_osananajimi", "幼驯染线已开启", "青梅竹马的夏天，从一句「早上好」开始",
+            "进入路线", badge = "幼驯染", placeholderColor = 0xFFF8BBD0
+        ),
+        AdCreative(
+            "joke_moe", "废萌警告", "本作含大量可爱成分，请谨慎游玩",
+            "我还是要点", badge = "萌系", placeholderColor = 0xFFAED581
+        )
+    )
+
     /**
-     * 跳脸广告随机池：两条真实游戏广告 + 一组 galgame 风格宣传语。
+     * 跳脸广告随机池：13 条真实游戏广告 + 7 条纯文案梗。
      * 全部是「像广告」的推销口吻，不写「再看一次广告」这种自嘲文案。
      */
-    val galAds = listOf(
-        atri,
-        maitetsu,
-        AdCreative("gal_1", "Ciallo～(∠・ω< )⌒★", "《魔女的夜宴》—— 那个口头禅，你也会记住", "前往了解", badge = "人气作品", placeholderColor = 0xFFF06292),
-        AdCreative("gal_2", "夏日、海风、还有她", "一场不会结束的夏天，一段说不出口的告白", "开始游戏", badge = "夏日限定", placeholderColor = 0xFF7986CB),
-        AdCreative("gal_3", "把心动存进存档位", "SAVE / LOAD，这次别再选错了", "立即体验", badge = "多结局", placeholderColor = 0xFF4DB6AC),
-        AdCreative("gal_4", "幼驯染线已开启", "青梅竹马的夏天，从一句「早上好」开始", "进入路线", badge = "幼驯染", placeholderColor = 0xFFBA68C8),
-        AdCreative("gal_5", "这场雨停之后，我就告白", "雨天、教室、还有没说完的那句话", "继续剧情", badge = "名场面", placeholderColor = 0xFFFF8A65),
-        AdCreative("gal_6", "TRUE END 只差你的一次选择", "多结局恋爱冒险，你的选择决定结局", "开始游戏", badge = "剧情向", placeholderColor = 0xFF4FC3F7),
-        AdCreative("gal_7", "废萌警告", "本作含大量可爱成分，请谨慎游玩", "我还是要点", badge = "萌系", placeholderColor = 0xFFAED581),
-        AdCreative("gal_8", "她的笑容，只在这个夏天", "限定特典进行中，错过再等一年", "查看特典", badge = "期间限定", placeholderColor = 0xFFFFD54F),
-        AdCreative("gal_9", "你收到了一封来自她的信", "拆开看看？说不定是告白哦", "拆开信件", badge = "互动", placeholderColor = 0xFF9575CD),
-        AdCreative("gal_10", "深夜两点，她还在等你", "睡前故事型恋爱冒险，助眠又上头", "继续阅读", badge = "深夜档", placeholderColor = 0xFFF48FB1)
-    )
+    val galAds = realAds + jokeAds
 
     /** 随机抽一条跳脸广告 */
     fun randomGal(): AdCreative = galAds.random()
 
-    /** 随机一条真实游戏广告（开屏 / 贴纸用） */
+    /** 随机一条带图的游戏广告（开屏 / 贴纸广告页用） */
     fun randomReal(): AdCreative = realAds.random()
 }
