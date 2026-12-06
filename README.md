@@ -6,13 +6,17 @@
 **代码位置**：本目录的提交推到 Dev 仓库的 [`fool` 分支](https://github.com/Azurite258/All_the_BISTU_Dev/tree/fool)，
 `main` 分支仍是 Lite 主线。本地工程目录独立（`Desktop\AndroidDevelop\aprilfools`），不和 Lite 的工作区混在一起。
 
-**只改本地目录 + 单独 `applicationId`，不额外开仓库。** 版本 `fool-0.1-gal`，
+**只改本地目录 + 单独 `applicationId`，不额外开仓库。** 版本 `fool-0.2-gal`，
 和正式版、Lite 版可以同时装在同一台手机上，互不覆盖。
+
+> **已发布**：[fool-0.2-gal](https://github.com/Azurite258/All_the_BISTU_Dev/releases/tag/fool-0.2-gal)
+> （`All-the-BISTU-AprilFools-v0.2-gal.apk`，9.62 MB）。
+> **以后所有版本固定发在 Dev 仓库（All_the_BISTU_Dev）的 Releases 里**，不再另开仓库。
 
 | | 主程序 | Dev / Lite（`main`） | **愚人节版（`fool` 分支）** |
 |---|---|---|---|
 | applicationId | `com.bistu.allthebistu` | `com.bistu.allthebistulite` | `com.bistu.allthebistu.aprilfools` |
-| 版本 | `alpha-0.28` 等 | `lite-0.x` | **`fool-0.1-gal`** |
+| 版本 | `alpha-0.28` 等 | `lite-0.x` | **`fool-0.2-gal`** |
 | 用途 | 正式发布 | 精简版 + Ultra 试验田 | **愚人节整活 / galgame 广告** |
 
 ## 广告清单
