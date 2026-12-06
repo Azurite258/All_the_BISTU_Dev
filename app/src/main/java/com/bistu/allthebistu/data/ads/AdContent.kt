@@ -204,10 +204,107 @@ object AdContent {
         linkUrl = "${STEAM}345610/"
     )
 
+    /** Little Busters! ——「来打棒球吧」 */
+    val littlebusters = AdCreative(
+        id = "littlebusters",
+        title = "来打棒球吧",
+        subtitle = "《Little Busters!》—— 青春、友情、还有一场比赛",
+        cta = "前往商店",
+        badge = "青春",
+        placeholderColor = 0xFF81D4FA,
+        imageRes = R.drawable.ad_littlebusters,
+        linkUrl = "${STEAM}635940/"
+    )
+
+    /** 白色相簿 ——「明明是我先来的」 */
+    val whitealbum = AdCreative(
+        id = "whitealbum",
+        title = "明明是我先来的",
+        subtitle = "《白色相簿》—— 那个冬天，谁先来的还重要吗",
+        cta = "前往商店",
+        badge = "白学现场",
+        placeholderColor = 0xFFEF9A9A,
+        imageRes = R.drawable.ad_whitealbum,
+        linkUrl = "${STEAM}2432110/"
+    )
+
+    /** AIR ——「Gao～」 */
+    val air = AdCreative(
+        id = "air",
+        title = "Gao～",
+        subtitle = "《AIR》—— 那个夏天，那个约定",
+        cta = "前往商店",
+        badge = "Key社",
+        placeholderColor = 0xFF80CBC4,
+        imageRes = R.drawable.ad_air,
+        linkUrl = "${STEAM}2983250/"
+    )
+
+    /** 星之梦 ——「存档位不足」 */
+    val planetarian = AdCreative(
+        id = "planetarian",
+        title = "存档位不足，请删除一段回忆",
+        subtitle = "《星之梦》—— 有些回忆，删了就真的没了",
+        cta = "前往商店",
+        badge = "系统提示",
+        placeholderColor = 0xFF9FA8DA,
+        imageRes = R.drawable.ad_planetarian,
+        linkUrl = "${STEAM}623080/"
+    )
+
+    /** CHAOS;CHILD ——「选项已锁定」 */
+    val chaoschild = AdCreative(
+        id = "chaoschild",
+        title = "选项已锁定，Flag 已立",
+        subtitle = "《CHAOS;CHILD》—— 你的选择，真的自由吗",
+        cta = "前往商店",
+        badge = "剧情分支",
+        placeholderColor = 0xFFCE93D8,
+        imageRes = R.drawable.ad_chaoschild,
+        linkUrl = "${STEAM}970570/"
+    )
+
+    /** Kanon ——「幼驯染线已开启」 */
+    val kanon = AdCreative(
+        id = "kanon",
+        title = "幼驯染线已开启",
+        subtitle = "《Kanon》—— 七年后的重逢，从一句「好久不见」开始",
+        cta = "前往商店",
+        badge = "幼驯染",
+        placeholderColor = 0xFFF8BBD0,
+        imageRes = R.drawable.ad_kanon,
+        linkUrl = "${STEAM}2850310/"
+    )
+
+    /** 魔法使之夜 */
+    val mahoyo = AdCreative(
+        id = "mahoyo",
+        title = "三咲町的夜晚，魔法与日常",
+        subtitle = "《魔法使之夜》—— TYPE-MOON 的静谧名作",
+        cta = "前往商店",
+        badge = "TYPE-MOON",
+        placeholderColor = 0xFF90A4AE,
+        imageRes = R.drawable.ad_mahoyo,
+        linkUrl = "${STEAM}2052410/"
+    )
+
+    /** 废萌警告（复用千恋＊万花的封面，柚子社就是废萌本萌） */
+    val moe = AdCreative(
+        id = "moe",
+        title = "废萌警告",
+        subtitle = "本作含大量可爱成分，请谨慎游玩",
+        cta = "前往商店",
+        badge = "萌系",
+        placeholderColor = 0xFFAED581,
+        imageRes = R.drawable.ad_senren,
+        linkUrl = "${STEAM}1144400/"
+    )
+
     /** 全部带图广告：开屏、贴纸广告页、跳脸池都会从这里抽 */
     val realAds = listOf(
         atri, maitetsu, senren, witch, clannad, summerp,
-        aokana, hoshizora, saya, symphonic, steinsgate, ninenine, grisaia
+        aokana, hoshizora, saya, symphonic, steinsgate, ninenine, grisaia,
+        littlebusters, whitealbum, air, planetarian, chaoschild, kanon, mahoyo, moe
     )
 
     // ══════════════════════════════════════════
@@ -221,7 +318,8 @@ object AdContent {
         subtitle = "穿上浴衣的她，在烟火下等你",
         cta = "关闭广告",
         badge = "夏季特典",
-        placeholderColor = 0xFF7E57C2
+        placeholderColor = 0xFF7E57C2,
+        imageRes = R.drawable.ad_senren
     )
 
     /** 屏幕中间跳脸广告的兜底（实际会被随机池替换） */
@@ -256,18 +354,24 @@ object AdContent {
 
     val scheduleBanner = AdCreative(
         id = "schedule_banner",
-        title = "这节课由「差不多助学」冠名播出",
-        subtitle = "点击领取 0 元优惠券（听完课再说）",
-        cta = "立即领取",
-        placeholderColor = 0xFFFFB300
+        title = "本课由《千恋＊万花》冠名",
+        subtitle = "柚子社 · 穗织町观光协会 特别赞助",
+        cta = "查看详情",
+        badge = "特约",
+        placeholderColor = 0xFFF48FB1,
+        imageRes = R.drawable.ad_senren,
+        linkUrl = "${STEAM}1144400/"
     )
 
     val studyBanner = AdCreative(
         id = "study_banner",
-        title = "学业进度 31.3 / 160 学分",
-        subtitle = "距离 True End 还差 128.7 学分，先看条广告压压惊",
-        cta = "压压惊",
-        placeholderColor = 0xFF26A69A
+        title = "《CLANNAD》学园篇 现已发售",
+        subtitle = "光坂高校，等你入学",
+        cta = "前往商店",
+        badge = "校园",
+        placeholderColor = 0xFF81C784,
+        imageRes = R.drawable.ad_clannad,
+        linkUrl = "${STEAM}324160/"
     )
 
     /** 右下角悬浮贴纸（会晃动，点开广告页） */
@@ -289,50 +393,15 @@ object AdContent {
 
     /** 学习页时间线里插进去的假日程（装饰，不进数据库） */
     val fakeAgenda = listOf(
-        "19:00 收看愚人节特别节目" to "第 12 节 · 广告台",
-        "22:00 洗漱并思考人生" to "第 13 节 · 人生台"
-    )
-
-    // ══════════════════════════════════════════
-    // 纯文案梗广告（没图，靠配色和文案）
-    // ══════════════════════════════════════════
-
-    private val jokeAds = listOf(
-        AdCreative(
-            "joke_hayaku", "明明是我先来的", "《白色相簿2》名场面，懂的都懂",
-            "重温一遍", badge = "白学现场", placeholderColor = 0xFFEF9A9A
-        ),
-        AdCreative(
-            "joke_baseball", "来打棒球吧", "《Little Busters!》—— 青春、友情、还有一场比赛",
-            "加入球队", badge = "青春", placeholderColor = 0xFF81D4FA
-        ),
-        AdCreative(
-            "joke_gao", "Gao～", "《AIR》—— 那个夏天，那个约定",
-            "前往了解", badge = "Key社", placeholderColor = 0xFF80CBC4
-        ),
-        AdCreative(
-            "joke_save", "存档位不足，请删除一段回忆", "存储空间告急，是时候清理旧档了",
-            "管理存档", badge = "系统提示", placeholderColor = 0xFF9FA8DA
-        ),
-        AdCreative(
-            "joke_flag", "选项已锁定，Flag 已立", "有些选择按下去，就回不了头了",
-            "继续剧情", badge = "剧情分支", placeholderColor = 0xFFCE93D8
-        ),
-        AdCreative(
-            "joke_osananajimi", "幼驯染线已开启", "青梅竹马的夏天，从一句「早上好」开始",
-            "进入路线", badge = "幼驯染", placeholderColor = 0xFFF8BBD0
-        ),
-        AdCreative(
-            "joke_moe", "废萌警告", "本作含大量可爱成分，请谨慎游玩",
-            "我还是要点", badge = "萌系", placeholderColor = 0xFFAED581
-        )
+        "19:00 攻略《千恋＊万花》穗织线" to "第 12 节 · 剧情台",
+        "22:00 存档并思考人生" to "第 13 节 · 存档台"
     )
 
     /**
-     * 跳脸广告随机池：13 条真实游戏广告 + 7 条纯文案梗。
+     * 跳脸广告随机池：全部带图，不会再出现空白占位。
      * 全部是「像广告」的推销口吻，不写「再看一次广告」这种自嘲文案。
      */
-    val galAds = realAds + jokeAds
+    val galAds = realAds
 
     /** 随机抽一条跳脸广告 */
     fun randomGal(): AdCreative = galAds.random()
