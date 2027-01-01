@@ -205,6 +205,37 @@ fun ProfileScreen(
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
+    // 手机端 Glasmio：走 1:1 官方 DemoSettings 原生组件与 iOS 26 视差推入动效（平板与旧三套不动）
+    if (LocalUiStyle.current == UiStyle.GLASMIO && !isTablet) {
+        com.bistu.allthebistu.ui.glasmio.GlasmioProfileScreen(
+            settings = settings,
+            isLoggedIn = isLoggedIn,
+            avatar = avatar,
+            onAvatarChanged = { avatarVersion++ },
+            isDark = isDark,
+            onUiStyleChange = onUiStyleChange,
+            onThemeModeChange = onThemeModeChange,
+            onColorSchemeChange = onColorSchemeChange,
+            onAccentColorChange = onAccentColorChange,
+            onFontLevelChange = onFontLevelChange,
+            onNicknameChange = onNicknameChange,
+            onWallpaperScrimChange = onWallpaperScrimChange,
+            currentAppIcon = currentAppIcon,
+            onAppIconChange = onAppIconChange,
+            customIcons = customIcons,
+            currentCustomId = currentCustomId,
+            onPickCustomIcon = onPickCustomIcon,
+            onUseCustomIcon = onUseCustomIcon,
+            onRemoveCustomIcon = onRemoveCustomIcon,
+            onLogin = onLogin,
+            onLogout = onLogout,
+            onOpenAiSettings = onOpenAiSettings,
+            onSubpageChange = onSubpageChange,
+            modifier = modifier
+        )
+        return
+    }
+
     // 外观二级页：整页覆盖，返回回到这里
     if (showAppearance) {
         AppearanceScreen(
@@ -617,7 +648,7 @@ private fun maskStudentNo(raw: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountSheet(
+internal fun AccountSheet(
     nickname: String,
     avatar: android.graphics.Bitmap?,
     onPickAvatar: () -> Unit,
