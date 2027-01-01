@@ -8,6 +8,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -89,6 +90,13 @@ fun Study1Theme(
     val accentColors = AppAccent.colors(accentColor, darkTheme)
     val colorScheme = AppAccent.applyToScheme(baseColorScheme, accentColor, darkTheme)
 
+    // 用 movableContentOf 托管整棵内容子树：在 Glasmio 与旧三套风格间切换时，
+    // AppRoot / currentTab / ProfileScreen 二级页状态被平滑迁移而不被销毁重建，
+    // 切换界面风格后会稳稳停留在当前选择页面，绝不跳回第一页（课表）。
+    val movableBody = remember {
+        movableContentOf<@Composable () -> Unit> { body -> body() }
+    }
+
     val appContent: @Composable () -> Unit = {
         CompositionLocalProvider(
             LocalUiStyle provides style,
@@ -98,14 +106,15 @@ fun Study1Theme(
             if (style == UiStyle.GLASMIO) {
                 // GlasmioTheme 已内置 MaterialTheme（glasmio 排版 + 形状 + 配色），
                 // 这里不再套旧 Typography，否则 IosTypography 会读到旧字号。
-                content()
+                movableBody(content)
             } else {
                 MaterialTheme(
                     colorScheme = colorScheme,
                     typography = Typography,
-                    shapes = UiStyle.shapes(style),
-                    content = content
-                )
+                    shapes = UiStyle.shapes(style)
+                ) {
+                    movableBody(content)
+                }
             }
         }
     }

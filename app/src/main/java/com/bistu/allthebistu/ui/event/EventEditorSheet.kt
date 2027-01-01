@@ -80,7 +80,8 @@ fun EventEditorSheet(
     initial: UserEvent?,
     onDismiss: () -> Unit,
     onSave: (UserEvent) -> Unit,
-    onDelete: (UserEvent) -> Unit = {}
+    onDelete: (UserEvent) -> Unit = {},
+    glasmioVisible: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     val metrics = LocalUiMetrics.current
@@ -110,6 +111,295 @@ fun EventEditorSheet(
     var tagOpen by remember { mutableStateOf(false) }
 
     val canSave = title.isNotBlank()
+
+    if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+        !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
+    ) {
+        val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        val hourLabels = remember { (0..23).map { it.toString().padStart(2, '0') + " 时" } }
+        val minuteLabels = remember { (0..59).map { it.toString().padStart(2, '0') + " 分" } }
+        var pickerHour by remember { mutableIntStateOf(8) }
+        var pickerMinute by remember { mutableIntStateOf(0) }
+        var lastTimeTarget by remember { mutableIntStateOf(1) }
+
+        com.bistu.allthebistu.ui.glasmio.GlasmioSheet(
+            title = if (initial == null) "新建日程" else "编辑日程",
+            onDismiss = onDismiss,
+            visible = glasmioVisible,
+            skipPartiallyExpanded = true,
+            fitContent = true,
+            scrollable = true,
+            actions = {
+                if (initial != null) {
+                    com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                        text = "删除",
+                        color = gColors.destructive,
+                        onClick = { onDelete(initial) }
+                    )
+                }
+            }
+        ) {
+            io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                    value = title,
+                    onValueChange = { if (it.length <= 60) title = it },
+                    placeholder = "日程名称",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                    title = "开始",
+                    showTopSeparator = true,
+                    showDisclosure = false,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                text = dateText(startAt),
+                                onClick = { dateTarget = 1 }
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                text = UserEvent.clockOf(startAt),
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply { timeInMillis = startAt }
+                                    pickerHour = cal.get(Calendar.HOUR_OF_DAY)
+                                    pickerMinute = cal.get(Calendar.MINUTE)
+                                    lastTimeTarget = 1
+                                    timeTarget = 1
+                                }
+                            )
+                        }
+                    }
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                    title = "结束",
+                    showTopSeparator = true,
+                    showDisclosure = false,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                text = dateText(endAt),
+                                onClick = { dateTarget = 2 }
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                text = UserEvent.clockOf(endAt),
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply { timeInMillis = endAt }
+                                    pickerHour = cal.get(Calendar.HOUR_OF_DAY)
+                                    pickerMinute = cal.get(Calendar.MINUTE)
+                                    lastTimeTarget = 2
+                                    timeTarget = 2
+                                }
+                            )
+                        }
+                    }
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                    title = "重复",
+                    subtitle = repeatHint(repeat),
+                    detail = Repeat.nameOf(repeat),
+                    showTopSeparator = true,
+                    showDisclosure = true,
+                    onClick = { repeatOpen = true }
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                    title = "标签",
+                    showTopSeparator = true,
+                    showDisclosure = true,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(EventTags.colorOf(tag))
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = EventTag.nameOf(tag),
+                                style = io.github.neoruaa.glasmio.core.IosTypography.body,
+                                color = gColors.secondaryContent
+                            )
+                        }
+                    },
+                    onClick = { tagOpen = true }
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                    value = note,
+                    onValueChange = { if (it.length <= 500) note = it },
+                    placeholder = "备注（选填，会显示在今日日程里）"
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Regular,
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                    modifier = Modifier.weight(0.38f)
+                )
+                Spacer(Modifier.width(10.dp))
+                com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                    text = "保存",
+                    enabled = canSave,
+                    onClick = {
+                        onSave(
+                            UserEvent(
+                                id = initial?.id.orEmpty(),
+                                title = title.trim(),
+                                startAt = startAt,
+                                endAt = if (endAt > startAt) endAt else startAt + 30 * 60_000L,
+                                repeat = repeat,
+                                tag = tag,
+                                note = note.trim()
+                            )
+                        )
+                    },
+                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                    modifier = Modifier.weight(0.62f)
+                )
+            }
+        }
+
+        // 日期选择沿用系统 Material3 DatePickerDialog
+        if (dateTarget != 0) {
+            val base = if (dateTarget == 1) startAt else endAt
+            val state = rememberDatePickerState(initialSelectedDateMillis = base)
+            DatePickerDialog(
+                onDismissRequest = { dateTarget = 0 },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { picked ->
+                            val next = applyDate(base, picked)
+                            if (dateTarget == 1) {
+                                val shift = next - startAt
+                                startAt = next
+                                endAt += shift
+                            } else {
+                                endAt = next
+                            }
+                        }
+                        dateTarget = 0
+                    }) { Text("确定") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dateTarget = 0 }) { Text("取消") }
+                }
+            ) {
+                DatePicker(state = state)
+            }
+        }
+
+        // 时间选择：原生 GlasmioAlertDialog + GlasmioPickerView 滚轮
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
+            onDismissRequest = { timeTarget = 0 },
+            title = if (lastTimeTarget == 1) "开始时间" else "结束时间",
+            visible = timeTarget != 0,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "确定",
+                    onClick = {
+                        val base = if (lastTimeTarget == 1) startAt else endAt
+                        val next = applyTime(base, pickerHour, pickerMinute)
+                        if (lastTimeTarget == 1) {
+                            val shift = next - startAt
+                            startAt = next
+                            endAt += shift
+                        } else {
+                            endAt = next
+                        }
+                        timeTarget = 0
+                    }
+                ),
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "取消",
+                    onClick = { timeTarget = 0 },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
+        ) {
+            io.github.neoruaa.glasmio.ui.GlasmioPickerView(
+                components = listOf(
+                    io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                        labels = hourLabels,
+                        selectedRow = pickerHour.coerceIn(0, 23),
+                        contentDescription = "小时"
+                    ),
+                    io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                        labels = minuteLabels,
+                        selectedRow = pickerMinute.coerceIn(0, 59),
+                        contentDescription = "分钟"
+                    )
+                ),
+                onSelectedRowChange = { comp, row ->
+                    if (comp == 0) pickerHour = row.coerceIn(0, 23)
+                    else pickerMinute = row.coerceIn(0, 59)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                rowHeight = 32.dp
+            )
+        }
+
+        // 重复选择
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
+            onDismissRequest = { repeatOpen = false },
+            title = "重复",
+            visible = repeatOpen,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "完成",
+                    onClick = { repeatOpen = false },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
+        ) {
+            io.github.neoruaa.glasmio.ui.GlasmioPickerView(
+                components = listOf(
+                    io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                        labels = Repeat.names,
+                        selectedRow = repeat.coerceIn(0, Repeat.names.lastIndex),
+                        contentDescription = "重复规则"
+                    )
+                ),
+                onSelectedRowChange = { _, row -> repeat = row.coerceIn(0, Repeat.names.lastIndex) },
+                modifier = Modifier.fillMaxWidth(),
+                rowHeight = 34.dp
+            )
+        }
+
+        // 标签选择
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
+            onDismissRequest = { tagOpen = false },
+            title = "标签",
+            visible = tagOpen,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "完成",
+                    onClick = { tagOpen = false },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
+        ) {
+            io.github.neoruaa.glasmio.ui.GlasmioPickerView(
+                components = listOf(
+                    io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                        labels = EventTag.names,
+                        selectedRow = tag.coerceIn(0, EventTag.names.lastIndex),
+                        contentDescription = "标签"
+                    )
+                ),
+                onSelectedRowChange = { _, row -> tag = row.coerceIn(0, EventTag.names.lastIndex) },
+                modifier = Modifier.fillMaxWidth(),
+                rowHeight = 34.dp
+            )
+        }
+        return
+    }
 
     AdaptiveSheet(
         onDismissRequest = onDismiss,

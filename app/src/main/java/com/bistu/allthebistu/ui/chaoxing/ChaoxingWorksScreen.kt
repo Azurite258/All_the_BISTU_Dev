@@ -150,6 +150,38 @@ fun ChaoxingWorksScreen(
     // （其它二级页也是这么处理的）
     BackHandler(onBack = onBack)
 
+    // 手机端 Glasmio：走 1:1 Apple 分组白底 + 透镜分段 + 圆形玻璃顶栏
+    if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+        !currentWindowWidthClass().usesNavRail
+    ) {
+        com.bistu.allthebistu.ui.glasmio.GlasmioWorksScreen(
+            tab = tab,
+            onTabChange = { tab = it },
+            workFilter = workFilter,
+            onWorkFilterChange = { workFilter = it },
+            now = now,
+            report = report,
+            loggedIn = loggedIn,
+            syncing = syncing,
+            syncProgress = syncProgress,
+            jwxtExams = jwxtExams,
+            jwxtExamsLoading = jwxtExamsLoading,
+            jwxtExamsError = jwxtExamsError,
+            jwxtExamsFetchedAt = jwxtExamsFetchedAt,
+            jwxtLoggedIn = jwxtLoggedIn,
+            onBack = onBack,
+            onSync = onSync,
+            onRefreshJwxtExams = onRefreshJwxtExams,
+            onOpenWork = onOpenWork,
+            onOpenNotice = onOpenNotice,
+            ignoredCount = ignoredCount,
+            onIgnoreWork = onIgnoreWork,
+            onRestoreIgnored = onRestoreIgnored,
+            modifier = modifier
+        )
+        return
+    }
+
     val isExpanded = currentWindowWidthClass().isExpanded
     Box(
         modifier = modifier

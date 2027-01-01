@@ -57,9 +57,11 @@ import com.bistu.allthebistu.data.log.DiagnosticsExport
 import com.bistu.allthebistu.data.prefs.AccentColor
 import com.bistu.allthebistu.data.prefs.AppIconManager
 import com.bistu.allthebistu.data.prefs.AppSettings
+import com.bistu.allthebistu.data.prefs.AvatarStore
 import com.bistu.allthebistu.data.prefs.CourseColorScheme
 import com.bistu.allthebistu.data.prefs.CustomIconStore
 import com.bistu.allthebistu.data.prefs.FontLevel
+import com.bistu.allthebistu.data.prefs.SettingsStore
 import com.bistu.allthebistu.data.prefs.ThemeMode
 import com.bistu.allthebistu.data.prefs.WallpaperTone
 import com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass
@@ -68,6 +70,7 @@ import com.bistu.allthebistu.ui.login.AuthHolder
 import com.bistu.allthebistu.ui.profile.AccountSheet
 import com.bistu.allthebistu.ui.profile.AppIconSection
 import com.bistu.allthebistu.ui.profile.DeveloperInfoFormatter
+import com.bistu.allthebistu.ui.profile.ProfileSubpage
 import com.bistu.allthebistu.ui.profile.clearAppCacheDir
 import com.bistu.allthebistu.ui.profile.copyTextToClipboard
 import com.bistu.allthebistu.ui.profile.directoryBytes
@@ -96,13 +99,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class GlasmioProfilePage(val depth: Int) {
-    HOME(0),
-    APPEARANCE(1),
-    UI_STYLE(1),
-    DEV_MODE(1)
-}
-
 /**
  * 手机端「我的」页及所有二级页的 1:1 Glasmio 官方 `DemoSettings` 重构版本。
  *
@@ -114,12 +110,14 @@ private enum class GlasmioProfilePage(val depth: Int) {
  * - 弹窗全部常驻 + visible 驱动 GlasmioAlertDialog 弹簧出入场
  */
 @Composable
-fun GlasmioProfileScreen(
+internal fun GlasmioProfileScreen(
     settings: AppSettings,
     isLoggedIn: Boolean,
     avatar: Bitmap?,
     onAvatarChanged: () -> Unit,
     isDark: Boolean,
+    currentPage: ProfileSubpage,
+    onPageChange: (ProfileSubpage) -> Unit,
     onUiStyleChange: (Int) -> Unit,
     onThemeModeChange: (Int) -> Unit,
     onColorSchemeChange: (Int) -> Unit,
@@ -137,19 +135,13 @@ fun GlasmioProfileScreen(
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onOpenAiSettings: () -> Unit,
-    onSubpageChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var currentPage by remember { mutableStateOf(GlasmioProfilePage.HOME) }
     var showAccountSheet by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showExportConfirm by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
-
-    LaunchedEffect(currentPage) {
-        onSubpageChange(currentPage != GlasmioProfilePage.HOME)
-    }
 
     GlasmioPushNav(
         targetState = currentPage,
@@ -158,21 +150,21 @@ fun GlasmioProfileScreen(
         label = "GlasmioProfileNav"
     ) { page ->
         when (page) {
-            GlasmioProfilePage.HOME -> GlasmioProfileHome(
+            ProfileSubpage.HOME -> GlasmioProfileHome(
                 settings = settings,
                 isLoggedIn = isLoggedIn,
                 avatar = avatar,
                 isDark = isDark,
                 onAccountClick = { if (isLoggedIn) showAccountSheet = true else onLogin() },
-                onOpenAppearance = { currentPage = GlasmioProfilePage.APPEARANCE },
-                onOpenUiStyle = { currentPage = GlasmioProfilePage.UI_STYLE },
+                onOpenAppearance = { onPageChange(ProfileSubpage.APPEARANCE) },
+                onOpenUiStyle = { onPageChange(ProfileSubpage.UI_STYLE) },
                 onOpenAiSettings = onOpenAiSettings,
                 onOpenAbout = { showAbout = true },
-                onOpenDevMode = { currentPage = GlasmioProfilePage.DEV_MODE },
+                onOpenDevMode = { onPageChange(ProfileSubpage.DEV_MODE) },
                 onRequestLogout = { showLogoutConfirm = true }
             )
 
-            GlasmioProfilePage.APPEARANCE -> GlasmioAppearancePage(
+            ProfileSubpage.APPEARANCE -> GlasmioAppearancePage(
                 settings = settings,
                 isDark = isDark,
                 onThemeModeChange = onThemeModeChange,
@@ -187,37 +179,36 @@ fun GlasmioProfileScreen(
                 onPickCustomIcon = onPickCustomIcon,
                 onUseCustomIcon = onUseCustomIcon,
                 onRemoveCustomIcon = onRemoveCustomIcon,
-                onBack = { currentPage = GlasmioProfilePage.HOME }
+                onBack = { onPageChange(ProfileSubpage.HOME) }
             )
 
-            GlasmioProfilePage.UI_STYLE -> GlasmioUiStylePage(
+            ProfileSubpage.UI_STYLE -> GlasmioUiStylePage(
                 current = settings.uiStyle,
                 isDark = isDark,
                 onSelect = onUiStyleChange,
-                onBack = { currentPage = GlasmioProfilePage.HOME }
+                onBack = { onPageChange(ProfileSubpage.HOME) }
             )
 
-            GlasmioProfilePage.DEV_MODE -> GlasmioDeveloperModePage(
+            ProfileSubpage.DEV_MODE -> GlasmioDeveloperModePage(
                 settings = settings,
                 onExportDiagnostics = { showExportConfirm = true },
                 onLogout = onLogout,
-                onBack = { currentPage = GlasmioProfilePage.HOME }
+                onBack = { onPageChange(ProfileSubpage.HOME) }
             )
         }
     }
 
-    if (showAccountSheet) {
-        AccountSheet(
-            nickname = settings.nickname,
-            avatar = avatar,
-            onPickAvatar = onAvatarChanged,
-            onDismiss = { showAccountSheet = false },
-            onSave = { newNickname ->
-                onNicknameChange(newNickname)
-                showAccountSheet = false
-            }
-        )
-    }
+    GlasmioAccountSheet(
+        visible = showAccountSheet,
+        nickname = settings.nickname,
+        avatar = avatar,
+        onPickAvatar = onAvatarChanged,
+        onDismiss = { showAccountSheet = false },
+        onSave = { newNickname ->
+            onNicknameChange(newNickname)
+            showAccountSheet = false
+        }
+    )
 
     GlasmioAlertDialog(
         onDismissRequest = { showAbout = false },
@@ -279,6 +270,125 @@ fun GlasmioProfileScreen(
             )
         )
     )
+}
+
+@Composable
+private fun GlasmioAccountSheet(
+    visible: Boolean,
+    nickname: String,
+    avatar: Bitmap?,
+    onPickAvatar: () -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val colors = GlasmioTheme.colors
+    var input by remember(nickname, visible) { mutableStateOf(nickname) }
+    var noNickname by remember(nickname, visible) { mutableStateOf(nickname.isBlank()) }
+    var pickFailed by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (AvatarStore.save(context, uri)) {
+            pickFailed = false
+            onPickAvatar()
+        } else {
+            pickFailed = true
+        }
+    }
+
+    GlasmioSheet(
+        title = "账号设置",
+        onDismiss = onDismiss,
+        visible = visible,
+        fitContent = true,
+        scrollable = true
+    ) {
+        Text(
+            text = "头像和昵称只存在本机，不会同步到学校系统",
+            style = IosTypography.footnote,
+            color = colors.secondaryContent
+        )
+
+        GlasmioWhiteCard(contentPadding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .glasmioPressMotion()
+                        .clip(CircleShape)
+                        .background(colors.accent)
+                        .clickable {
+                            picker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (avatar != null) {
+                        Image(
+                            bitmap = avatar.asImageBitmap(),
+                            contentDescription = "头像",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Text("北", style = IosTypography.title3, color = Color.White)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    GlasmioTextAction(
+                        text = "更换头像",
+                        onClick = {
+                            picker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    )
+                    Text(
+                        text = if (pickFailed) "这张图读不出来，换一张试试" else "从相册选，自动裁成圆形",
+                        style = IosTypography.caption1,
+                        color = if (pickFailed) colors.destructive else colors.secondaryContent
+                    )
+                }
+            }
+        }
+
+        GlasmioGroupedList {
+            io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                value = input,
+                onValueChange = {
+                    noNickname = false
+                    input = it.take(SettingsStore.NICKNAME_MAX_LENGTH)
+                },
+                placeholder = "输入昵称"
+            )
+            io.github.neoruaa.glasmio.preference.GlasmioSwitchPreference(
+                title = { Text("不设置昵称") },
+                description = "卡片上只显示「信息科大同学」",
+                checked = noNickname,
+                onCheckedChange = { checked ->
+                    noNickname = checked
+                    if (checked) input = ""
+                },
+                showTopSeparator = true,
+                switchContentDescription = "不设置昵称"
+            )
+        }
+
+        GlassPillButton(
+            text = "保存",
+            onClick = { onSave(if (noNickname) "" else input.trim()) },
+            emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+            size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable
@@ -486,8 +596,8 @@ private fun GlasmioAppearancePage(
     GlasmioScrollPage(
         title = "外观",
         onBack = onBack,
-        bottomExtra = 32.dp,
-        spacing = 12.dp
+        bottomExtra = 40.dp,
+        spacing = 10.dp
     ) {
         Column {
             GlasmioPreferenceGroupTitle("壁纸与图标")
@@ -590,8 +700,8 @@ private fun GlasmioAppearancePage(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("主题模式", style = IosTypography.body, color = colors.content)
                     GlasmioSegmented(
@@ -612,8 +722,8 @@ private fun GlasmioAppearancePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .glasmioGroupedListSeparator(colors.separator, horizontalInset = 20.dp)
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("强调色", style = IosTypography.body, color = colors.content)
                     Row(

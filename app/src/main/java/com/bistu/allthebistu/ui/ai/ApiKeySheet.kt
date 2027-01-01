@@ -73,16 +73,17 @@ import kotlinx.coroutines.launch
 fun ApiKeySheet(
     initial: AiConfig,
     onDismiss: () -> Unit,
-    onSave: (apiKey: String, baseUrl: String, model: String) -> Unit
+    onSave: (apiKey: String, baseUrl: String, model: String) -> Unit,
+    glasmioVisible: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     val metrics = LocalUiMetrics.current
     val scope = rememberCoroutineScope()
 
-    var apiKey by remember { mutableStateOf(initial.apiKey) }
-    var baseUrl by remember { mutableStateOf(initial.baseUrl) }
-    var model by remember { mutableStateOf(initial.model) }
-    var provider by remember { mutableIntStateOf(AiProviders.matchOf(initial)) }
+    var apiKey by remember(initial) { mutableStateOf(initial.apiKey) }
+    var baseUrl by remember(initial) { mutableStateOf(initial.baseUrl) }
+    var model by remember(initial) { mutableStateOf(initial.model) }
+    var provider by remember(initial) { mutableIntStateOf(AiProviders.matchOf(initial)) }
     var showKey by remember { mutableStateOf(false) }
 
     var testing by remember { mutableStateOf(false) }
@@ -92,6 +93,163 @@ fun ApiKeySheet(
     fun markCustom() {
         val matched = AiProviders.matchOf(AiConfig(apiKey, baseUrl, model))
         provider = matched
+    }
+
+    if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+        !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
+    ) {
+        val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        com.bistu.allthebistu.ui.glasmio.GlasmioSheet(
+            title = "API Key",
+            onDismiss = onDismiss,
+            visible = glasmioVisible,
+            skipPartiallyExpanded = true,
+            fitContent = true,
+            scrollable = true
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle("服务商")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AiProviders.ALL.forEachIndexed { index, item ->
+                        com.bistu.allthebistu.ui.glasmio.GlasmioChoicePill(
+                            label = item.name,
+                            selected = provider == index,
+                            onClick = {
+                                provider = index
+                                testResult = null
+                                if (index < AiProviders.ALL.lastIndex) {
+                                    baseUrl = item.baseUrl
+                                    model = item.model
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                    value = apiKey,
+                    onValueChange = {
+                        apiKey = it.trim().take(120)
+                        testResult = null
+                    },
+                    placeholder = "sk-…（粘贴服务商后台密钥）",
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    trailing = {
+                        com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                            text = if (showKey) "隐藏" else "显示",
+                            onClick = { showKey = !showKey }
+                        )
+                    }
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                    value = baseUrl,
+                    onValueChange = {
+                        baseUrl = it.trim().take(160)
+                        testResult = null
+                        markCustom()
+                    },
+                    placeholder = "接口地址（Base URL）",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)
+                )
+                io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                    value = model,
+                    onValueChange = {
+                        model = it.trim().take(60)
+                        testResult = null
+                        markCustom()
+                    },
+                    placeholder = "模型名称",
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
+                )
+            }
+
+            val quickModels = AiProviders.ALL.getOrNull(provider)?.models.orEmpty()
+            if (quickModels.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickModels.forEach { id ->
+                        com.bistu.allthebistu.ui.glasmio.GlasmioChoicePill(
+                            label = id,
+                            selected = model == id,
+                            onClick = {
+                                model = id
+                                testResult = null
+                            }
+                        )
+                    }
+                }
+            }
+
+            com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                text = if (testing) "正在测试…" else "测试连接",
+                enabled = !testing,
+                onClick = {
+                    testing = true
+                    testResult = null
+                    scope.launch {
+                        testResult = AiClient.test(
+                            AiConfig(apiKey = apiKey, baseUrl = baseUrl, model = model)
+                        )
+                        testing = false
+                    }
+                },
+                emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Regular,
+                size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            testResult?.let { result ->
+                when (result) {
+                    is AiResult.Ok -> Text(
+                        text = "连接正常，模型回复：${result.text.take(30)}",
+                        style = io.github.neoruaa.glasmio.core.IosTypography.footnote,
+                        color = gColors.accent
+                    )
+                    is AiResult.Err -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = result.message,
+                            style = io.github.neoruaa.glasmio.core.IosTypography.footnote,
+                            color = gColors.destructive
+                        )
+                        if (result.detail.isNotBlank()) {
+                            Text(
+                                text = result.detail,
+                                style = io.github.neoruaa.glasmio.core.IosTypography.caption2,
+                                color = gColors.secondaryContent
+                            )
+                        }
+                    }
+                }
+            }
+
+            com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                text = "保存",
+                enabled = apiKey.isNotBlank(),
+                onClick = { onSave(apiKey, baseUrl, model) },
+                emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (apiKey.isNotBlank()) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                        text = "清除密钥",
+                        color = gColors.destructive,
+                        onClick = { onSave("", baseUrl, model) }
+                    )
+                }
+            }
+        }
+        return
     }
 
     AdaptiveSheet(

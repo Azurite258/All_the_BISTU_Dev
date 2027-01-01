@@ -698,8 +698,8 @@ fun GlasmioSheet(
                 .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(sheetPadding)
                 .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
     }

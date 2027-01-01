@@ -87,18 +87,24 @@ class ChaoxingLoginActivity : ComponentActivity() {
             LaunchedEffect(Unit) { AppWallpaper.refresh(context) }
 
             Study1Theme(themeMode = settings.themeMode, uiStyle = settings.uiStyle, accentColor = settings.accentColor) {
+                val isGlasmioPhone =
+                    com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+                        !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = if (AppWallpaper.enabled) Color.Transparent
+                    color = if (AppWallpaper.enabled || isGlasmioPhone) Color.Transparent
                     else MaterialTheme.colorScheme.surface
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        // 跟主界面同一套背景：壁纸优先，没设壁纸就铺风格自带的光晕。
-                        // 少了这一层，背景就是一整张白纸，白卡片的圆角和层次全看不出来。
-                        WallpaperBackdrop(scrim = settings.wallpaperScrim)
-                        if (!AppWallpaper.enabled) StyleGlow()
+                        if (!isGlasmioPhone) {
+                            // 跟主界面同一套背景：壁纸优先，没设壁纸就铺风格自带的光晕。
+                            // 少了这一层，背景就是一整张白纸，白卡片的圆角和层次全看不出来。
+                            WallpaperBackdrop(scrim = settings.wallpaperScrim)
+                            if (!AppWallpaper.enabled) StyleGlow()
+                        }
 
                         ChaoxingLoginScreen(
+                            isGlasmioPhone = isGlasmioPhone,
                             onBack = { finish() },
                             onCollected = { count ->
                                 Toast.makeText(this@ChaoxingLoginActivity, "登录成功，已保存 $count 个域名的登录态", Toast.LENGTH_SHORT).show()
@@ -112,13 +118,18 @@ class ChaoxingLoginActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun ChaoxingLoginScreen(onBack: () -> Unit, onCollected: (Int) -> Unit) {
+    private fun ChaoxingLoginScreen(
+        isGlasmioPhone: Boolean = false,
+        onBack: () -> Unit,
+        onCollected: (Int) -> Unit
+    ) {
         val colors = MaterialTheme.colorScheme
         var loading by remember { mutableStateOf(true) }
         val view = LocalView.current
 
         // 背景是浅色渐变，状态栏/导航栏图标必须跟着变深，否则白底白图标等于没有
-        val darkBackground = colors.background.luminance() < 0.5f
+        val darkBackground = if (isGlasmioPhone) io.github.neoruaa.glasmio.core.GlasmioTheme.colors.isDark
+        else colors.background.luminance() < 0.5f
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
@@ -162,29 +173,55 @@ class ChaoxingLoginActivity : ComponentActivity() {
 
         Column(Modifier.fillMaxSize()) {
             // ── 顶栏：左边返回、中间标题，右边留空（不摆任何多余按钮） ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "← 返回",
-                    fontSize = 13.sp,
-                    color = colors.onBackground,
+            if (isGlasmioPhone) {
+                val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+                Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { back() }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                )
-                Text(
-                    text = "登录超星学习通",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onBackground,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                        com.bistu.allthebistu.ui.glasmio.GlassIconButton(
+                            symbol = io.github.neoruaa.glasmio.icons.SfSymbol.ChevronBack,
+                            contentDescription = "返回",
+                            onClick = { back() },
+                            iconSize = 18.dp
+                        )
+                    }
+                    Text(
+                        text = "登录超星学习通",
+                        style = io.github.neoruaa.glasmio.core.IosTypography.headline,
+                        fontWeight = FontWeight.SemiBold,
+                        color = gColors.content,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "← 返回",
+                        fontSize = 13.sp,
+                        color = colors.onBackground,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { back() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                    Text(
+                        text = "登录超星学习通",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onBackground,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             }
 
             // ── 加载进度：只在加载时占 2dp，不占版面 ──

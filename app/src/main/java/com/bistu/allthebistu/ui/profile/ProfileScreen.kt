@@ -68,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -136,6 +137,13 @@ import kotlinx.coroutines.withContext
  *
  * 头像和昵称**只存本机**，退出登录时由 UserDataCleaner 一并清掉。
  */
+internal enum class ProfileSubpage(val depth: Int) {
+    HOME(0),
+    APPEARANCE(1),
+    UI_STYLE(1),
+    DEV_MODE(1)
+}
+
 @Composable
 fun ProfileScreen(
     settings: AppSettings,
@@ -179,14 +187,10 @@ fun ProfileScreen(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     // 导出前先问一句：虽然是脱敏过的，仍只该发给可信的人
     var showExportConfirm by remember { mutableStateOf(false) }
-    /** 外观成了二级页：一层列表里铺四组设置太挤，点进去单独改 */
-    var showAppearance by remember { mutableStateOf(false) }
-    /** 界面风格和外观是**平级**的两个入口，不是外观里的子项 */
-    var showUiStyle by remember { mutableStateOf(false) }
-    /** 开发者模式二级页：真实设备/存储信息与本地调试动作 */
-    var showDevMode by remember { mutableStateOf(false) }
+    /** 手机 Glasmio 与旧三套外观共用同一份二级页状态：切换界面风格时稳稳留在「界面风格」页，不跳回首页 */
+    var activeSubpage by rememberSaveable { mutableStateOf(ProfileSubpage.HOME) }
 
-    val inSubpage = showAppearance || showUiStyle || showDevMode
+    val inSubpage = activeSubpage != ProfileSubpage.HOME
     LaunchedEffect(inSubpage) { onSubpageChange(inSubpage) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { onSubpageChange(false) }
@@ -213,6 +217,8 @@ fun ProfileScreen(
             avatar = avatar,
             onAvatarChanged = { avatarVersion++ },
             isDark = isDark,
+            currentPage = activeSubpage,
+            onPageChange = { activeSubpage = it },
             onUiStyleChange = onUiStyleChange,
             onThemeModeChange = onThemeModeChange,
             onColorSchemeChange = onColorSchemeChange,
@@ -230,14 +236,13 @@ fun ProfileScreen(
             onLogin = onLogin,
             onLogout = onLogout,
             onOpenAiSettings = onOpenAiSettings,
-            onSubpageChange = onSubpageChange,
             modifier = modifier
         )
         return
     }
 
     // 外观二级页：整页覆盖，返回回到这里
-    if (showAppearance) {
+    if (activeSubpage == ProfileSubpage.APPEARANCE) {
         AppearanceScreen(
             settings = settings,
             isDark = isDark,
@@ -253,32 +258,32 @@ fun ProfileScreen(
             onPickCustomIcon = onPickCustomIcon,
             onUseCustomIcon = onUseCustomIcon,
             onRemoveCustomIcon = onRemoveCustomIcon,
-            onBack = { showAppearance = false },
+            onBack = { activeSubpage = ProfileSubpage.HOME },
             modifier = modifier
         )
         return
     }
 
     // 界面风格二级页：和外观平级，同样整页覆盖
-    if (showUiStyle) {
+    if (activeSubpage == ProfileSubpage.UI_STYLE) {
         UiStyleScreen(
             current = settings.uiStyle,
             isDark = isDark,
             isTablet = isTablet,
             onSelect = onUiStyleChange,
-            onBack = { showUiStyle = false },
+            onBack = { activeSubpage = ProfileSubpage.HOME },
             modifier = modifier
         )
         return
     }
 
     // 开发者模式二级页
-    if (showDevMode) {
+    if (activeSubpage == ProfileSubpage.DEV_MODE) {
         DeveloperModeScreen(
             settings = settings,
             onExportDiagnostics = { showExportConfirm = true },
             onLogout = onLogout,
-            onBack = { showDevMode = false },
+            onBack = { activeSubpage = ProfileSubpage.HOME },
             modifier = modifier
         )
         return
@@ -354,13 +359,13 @@ fun ProfileScreen(
             ActionRow(
                 title = "外观",
                 trailing = "壁纸 · 字体",
-                onClick = { showAppearance = true }
+                onClick = { activeSubpage = ProfileSubpage.APPEARANCE }
             )
             UiStyleEntryRow(
                 style = settings.uiStyle,
                 isDark = isDark,
                 isTablet = isTablet,
-                onClick = { showUiStyle = true }
+                onClick = { activeSubpage = ProfileSubpage.UI_STYLE }
             )
         }
 
@@ -379,7 +384,7 @@ fun ProfileScreen(
             ActionRow(
                 title = "开发者模式",
                 trailing = "版本与调试工具",
-                onClick = { showDevMode = true }
+                onClick = { activeSubpage = ProfileSubpage.DEV_MODE }
             )
         }
 

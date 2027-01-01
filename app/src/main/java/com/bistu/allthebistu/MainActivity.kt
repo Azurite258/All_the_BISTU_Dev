@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -520,15 +522,35 @@ private fun AppRoot(
     }
 
     // 未实现功能的统一提示，避免点了没反应
-    pendingFeature?.let { feature ->
-        AlertDialog(
+    val isGlasmioPhoneEarly = LocalUiStyle.current == UiStyle.GLASMIO &&
+        !currentWindowWidthClass().usesNavRail
+    if (isGlasmioPhoneEarly) {
+        var lastPending by remember { mutableStateOf("") }
+        LaunchedEffect(pendingFeature) { if (pendingFeature != null) lastPending = pendingFeature!! }
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
             onDismissRequest = { pendingFeature = null },
-            title = { Text(feature) },
-            text = { Text("这个功能还在开发中。") },
-            confirmButton = {
-                TextButton(onClick = { pendingFeature = null }) { Text("知道了") }
-            }
+            title = lastPending,
+            message = "这个功能还在开发中。",
+            visible = pendingFeature != null,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "知道了",
+                    onClick = { pendingFeature = null },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
         )
+    } else {
+        pendingFeature?.let { feature ->
+            AlertDialog(
+                onDismissRequest = { pendingFeature = null },
+                title = { Text(feature) },
+                text = { Text("这个功能还在开发中。") },
+                confirmButton = {
+                    TextButton(onClick = { pendingFeature = null }) { Text("知道了") }
+                }
+            )
+        }
     }
 
     // ── 主框架：内容区 + 悬浮导航栏 ──
@@ -646,10 +668,29 @@ private fun AppRoot(
                     .fillMaxHeight()
             ) {
 
-        // 教材库 / 阅读器 / 超星清单打开时**不渲染**底下这套：玻璃风格的页面背景是透明的
-        // （靠根部的 StyleGlow 铺色），留着底下那层就会两层糊在一起
-        if (!showTextbooks && !showWorks && readingTextbook == null) {
+        // 教材库 / 阅读器 / 超星清单打开时：
+        // - 旧三套透明玻璃风格仍不渲染底层，防止两层透明卡片糊在一起；
+        // - 手机 Glasmio 下二级页均有不透明 Apple 分组底色，底层保持挂载并同步 -30% iOS 26 视差退让，
+        //   彻底消除推出瞬间的白屏闪烁，且返回时原页滚动与状态完好无损。
+        val hasGlasmioOverlay = isGlasmioPhone && (showTextbooks || showWorks || readingTextbook != null)
+        val glasmioOverlayProgress by animateFloatAsState(
+            targetValue = if (hasGlasmioOverlay) 1f else 0f,
+            animationSpec = spring(dampingRatio = 1f, stiffness = 438.65f),
+            label = "glasmioRootParallax"
+        )
+        if (isGlasmioPhone || (!showTextbooks && !showWorks && readingTextbook == null)) {
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (isGlasmioPhone) {
+                        Modifier.graphicsLayer {
+                            translationX = -0.30f * size.width * glasmioOverlayProgress
+                        }
+                    } else Modifier
+                )
+        ) {
         CompositionLocalProvider(LocalUiMetrics provides contentMetricsForLayout) {
             // 仅平板宽屏（≥840dp）启用优雅的页面切换转场；手机/中档保持原样直出，零改动
             val renderTab: @Composable (MainTab) -> Unit = { tab ->
@@ -903,6 +944,14 @@ private fun AppRoot(
             }
         }
 
+        if (isGlasmioPhone && glasmioOverlayProgress > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.08f * glasmioOverlayProgress))
+            )
+        }
+        }
             }
         }
 
@@ -957,21 +1006,32 @@ private fun AppRoot(
                     initialTab = worksInitialTab
                 )
             }
+            val readerProgress by animateFloatAsState(
+                targetValue = if (readingTextbook != null) 1f else 0f,
+                animationSpec = spring(dampingRatio = 1f, stiffness = 438.65f),
+                label = "glasmioReaderParallax"
+            )
             androidx.compose.animation.AnimatedVisibility(
-                visible = showTextbooks && readingTextbook == null,
+                visible = showTextbooks,
                 enter = slideInHorizontally(iosPushSpring) { it },
                 exit = slideOutHorizontally(iosPushSpring) { it }
             ) {
-                TextbookLibraryScreen(
-                    textbooks = textbooks,
-                    importingName = importingName,
-                    importDone = importDone,
-                    importTotal = importTotal,
-                    onImport = { uris -> importTextbooks(uris) },
-                    onOpen = { book -> readingTextbook = book },
-                    onDelete = { book -> scope.launch { textbookStore.delete(book.id) } },
-                    onBack = { showTextbooks = false }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = -0.30f * size.width * readerProgress }
+                ) {
+                    TextbookLibraryScreen(
+                        textbooks = textbooks,
+                        importingName = importingName,
+                        importDone = importDone,
+                        importTotal = importTotal,
+                        onImport = { uris -> importTextbooks(uris) },
+                        onOpen = { book -> readingTextbook = book },
+                        onDelete = { book -> scope.launch { textbookStore.delete(book.id) } },
+                        onBack = { showTextbooks = false }
+                    )
+                }
             }
             var lastReadingBook by remember { mutableStateOf<Textbook?>(null) }
             LaunchedEffect(readingTextbook) { if (readingTextbook != null) lastReadingBook = readingTextbook }
@@ -1126,7 +1186,7 @@ private fun AppRoot(
 
     // ── API Key 设置 ──
     // 学习页 AI 卡片的「去设置」和「我的 → API Key 设置」都落到这里
-    if (showApiKeySheet) {
+    if (showApiKeySheet || isGlasmioPhone) {
         ApiKeySheet(
             initial = settings.aiConfig,
             onDismiss = { showApiKeySheet = false },
@@ -1136,14 +1196,15 @@ private fun AppRoot(
                     toast(context, if (apiKey.isBlank()) "已清除密钥" else "已保存")
                 }
                 showApiKeySheet = false
-            }
+            },
+            glasmioVisible = showApiKeySheet
         )
     }
 
     // ── 自定义日程：新建 / 编辑 ──
     // 顶栏「+」和「学习」页里点某条日程共用这一个面板：
     // editingEvent 为 null 就是新建，否则是编辑（面板右上角会多一个「删除」）
-    if (editorOpen) {
+    if (editorOpen || isGlasmioPhone) {
         EventEditorSheet(
             initial = editingEvent,
             onDismiss = { editorOpen = false },
@@ -1166,7 +1227,8 @@ private fun AppRoot(
                 }
                 editorOpen = false
                 toast(context, "已删除「${event.title}」")
-            }
+            },
+            glasmioVisible = editorOpen
         )
     }
 }

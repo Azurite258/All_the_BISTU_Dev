@@ -109,6 +109,9 @@ fun TextbookReaderScreen(
         )
         return
     }
+    val isGlasmioPhone =
+        com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+            !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
 
     Box(
         modifier = Modifier
@@ -170,40 +173,73 @@ fun TextbookReaderScreen(
 
             Column(modifier = Modifier.fillMaxSize()) {
                 // ── 顶栏：书名 + 页码（点页码跳页）──
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            MonoIcons.ArrowBack,
+                val safeTotal = book.pageCount.coerceAtLeast(1)
+                val currentPage = (listState.firstVisibleItemIndex * perItem + 1)
+                    .coerceIn(1, safeTotal)
+                if (isGlasmioPhone) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.bistu.allthebistu.ui.glasmio.GlassIconButton(
+                            symbol = io.github.neoruaa.glasmio.icons.SfSymbol.ChevronBack,
                             contentDescription = "返回",
-                            tint = Color.White
+                            onClick = onBack,
+                            tint = Color.White,
+                            iconSize = 18.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = textbook.title,
+                            style = io.github.neoruaa.glasmio.core.IosTypography.headline,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        com.bistu.allthebistu.ui.glasmio.GlasmioChoicePill(
+                            label = "$currentPage / ${book.pageCount}",
+                            selected = false,
+                            onClick = { jumpOpen = true }
                         )
                     }
-                    Text(
-                        text = textbook.title,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val safeTotal = book.pageCount.coerceAtLeast(1)
-                    val currentPage = (listState.firstVisibleItemIndex * perItem + 1)
-                        .coerceIn(1, safeTotal)
-                    Text(
-                        text = "$currentPage / ${book.pageCount}",
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 12.sp,
+                } else {
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { jumpOpen = true }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                MonoIcons.ArrowBack,
+                                contentDescription = "返回",
+                                tint = Color.White
+                            )
+                        }
+                        Text(
+                            text = textbook.title,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "$currentPage / ${book.pageCount}",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { jumpOpen = true }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
+                    }
                 }
 
                 LazyColumn(
@@ -241,7 +277,37 @@ fun TextbookReaderScreen(
         }
     }
 
-    if (jumpOpen && book != null) {
+    if (isGlasmioPhone && book != null) {
+        var input by remember(jumpOpen) { mutableStateOf("") }
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
+            onDismissRequest = { jumpOpen = false },
+            title = "跳到第几页",
+            visible = jumpOpen,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "跳转",
+                    onClick = {
+                        input.toIntOrNull()?.let { target ->
+                            jumpTarget = target.coerceIn(1, book.pageCount)
+                        }
+                        jumpOpen = false
+                    }
+                ),
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "取消",
+                    onClick = { jumpOpen = false },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
+        ) {
+            io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                value = input,
+                onValueChange = { s -> input = s.filter { it.isDigit() }.take(5) },
+                placeholder = "1 ~ ${book.pageCount}",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+        }
+    } else if (jumpOpen && book != null) {
         var input by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { jumpOpen = false },
