@@ -346,6 +346,12 @@ fun ReminderSettingsSheet(
     if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
         !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
     ) {
+        val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        val hourLabels = remember { (0..(ReminderPlanner.MAX_ADVANCE / 60)).map { "$it 小时" } }
+        val minuteCount = if (hour * 60 >= ReminderPlanner.MAX_ADVANCE) 1 else 60 / ReminderPlanner.ADVANCE_STEP
+        val minuteLabels = remember(minuteCount) {
+            (0 until minuteCount).map { i -> "${(i * ReminderPlanner.ADVANCE_STEP).toString().padStart(2, '0')} 分钟" }
+        }
         com.bistu.allthebistu.ui.glasmio.GlasmioSheet(
             title = "课程提醒",
             onDismiss = onDismiss,
@@ -353,7 +359,94 @@ fun ReminderSettingsSheet(
             fitContent = true,
             scrollable = true
         ) {
-            bodyContent()
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle("应用通知")
+                io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                    io.github.neoruaa.glasmio.preference.GlasmioSwitchPreference(
+                        title = { Text("课前提醒") },
+                        description = "课表和自定义日程按开始时间提前响",
+                        checked = settings.reminderEnabled,
+                        onCheckedChange = ::toggleReminder,
+                        showTopSeparator = false,
+                        switchContentDescription = "课前提醒"
+                    )
+                    if (settings.reminderEnabled && !notificationAllowed) {
+                        io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                            title = "系统通知已关闭",
+                            subtitle = "提醒不会弹出，点右侧去系统设置开启",
+                            titleColor = gColors.destructive,
+                            trailing = {
+                                com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                    text = "去设置",
+                                    onClick = { openNotificationSettings(context) }
+                                )
+                            }
+                        )
+                    }
+                    io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                        title = "提前多久",
+                        detail = advanceText(localAdvance),
+                        showTopSeparator = true,
+                        showDisclosure = false
+                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        io.github.neoruaa.glasmio.ui.GlasmioPickerView(
+                            components = listOf(
+                                io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                                    labels = hourLabels,
+                                    selectedRow = hour.coerceIn(0, hourLabels.lastIndex),
+                                    contentDescription = "提前小时"
+                                ),
+                                io.github.neoruaa.glasmio.ui.GlasmioPickerComponent(
+                                    labels = minuteLabels,
+                                    selectedRow = (minute / ReminderPlanner.ADVANCE_STEP).coerceIn(0, minuteLabels.lastIndex),
+                                    contentDescription = "提前分钟"
+                                )
+                            ),
+                            onSelectedRowChange = { comp, row ->
+                                if (comp == 0) {
+                                    pickAdvance(ReminderPlanner.joinAdvance(row, minute))
+                                } else {
+                                    pickAdvance(ReminderPlanner.joinAdvance(hour, row * ReminderPlanner.ADVANCE_STEP))
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = settings.reminderEnabled,
+                            rowHeight = 30.dp,
+                            visibleRowCount = 5
+                        )
+                    }
+                }
+                Text(
+                    text = "提醒时间根据已同步的课表和教学周历计算。还没登录或没同步过课表时，这里打开也不会有提醒。",
+                    style = io.github.neoruaa.glasmio.core.IosTypography.caption1,
+                    color = gColors.secondaryContent,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+
+                io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle("系统日历")
+                io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                    io.github.neoruaa.glasmio.preference.GlasmioSwitchPreference(
+                        title = { Text("同步到系统日历") },
+                        description = "整学期课表写成「课表」日历事件，由系统负责提醒",
+                        checked = settings.calendarSyncEnabled,
+                        onCheckedChange = ::toggleCalendar,
+                        showTopSeparator = false,
+                        switchContentDescription = "同步到系统日历"
+                    )
+                }
+                Text(
+                    text = "不需要 App 在后台运行，强行停止也能响；关闭开关时会清空「课表」日历。两条通道可只开一条。",
+                    style = io.github.neoruaa.glasmio.core.IosTypography.caption1,
+                    color = gColors.secondaryContent,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
         }
         return
     }

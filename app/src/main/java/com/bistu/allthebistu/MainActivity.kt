@@ -10,11 +10,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,6 +106,10 @@ import com.bistu.allthebistu.ui.wide.WideAiChatScreen
 import com.bistu.allthebistu.ui.wide.WideBackdrop
 import com.bistu.allthebistu.ui.wide.WideNotesScreen
 import com.bistu.allthebistu.ui.wide.WideTabTransition
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import com.bistu.allthebistu.ui.schedule.TERM_START_DATE as TERM_START_OF_TERM
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -591,6 +598,9 @@ private fun AppRoot(
         currentTab = MainTab.SCHEDULE
     }
 
+    val isGlasmioPhone = LocalUiStyle.current == UiStyle.GLASMIO && !widthClass.usesNavRail
+    val rootNavBackdrop = if (isGlasmioPhone) rememberLayerBackdrop() else null
+
     Box(modifier = Modifier.fillMaxSize()) {
         // 仅独立「AI 提问」页：整屏浅色背景（覆盖底部导航栏/侧栏下方，避免底部露出旧粉彩条）
         if (currentTab == MainTab.AI_CHAT) {
@@ -834,116 +844,222 @@ private fun AppRoot(
                 )
             }
             }
-            // 所有宽度都使用同一层级包装，旋转/换档位时笔记详情等 rememberSaveable 状态不丢失
-            WideTabTransition(targetState = currentTab) { tab -> renderTab(tab) }
+            // 所有宽度都使用同一层级包装，旋转/换档位时笔记详情等 rememberSaveable 状态不丢失；
+            // 手机 Glasmio 下仅录制页面内容层（不含外部的悬浮底栏与登录条，杜绝采样反馈环）
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (rootNavBackdrop != null) {
+                            Modifier
+                                .layerBackdrop(rootNavBackdrop)
+                                .trackBackdropPosition(rootNavBackdrop)
+                        } else Modifier
+                    )
+            ) {
+                WideTabTransition(targetState = currentTab) { tab -> renderTab(tab) }
+            }
         }
 
-        // 未登录 → 每次启动在底部提示一次（不记忆、不打扰已登录用户）
-        // 这里写全限定名：外层多了个 Row 之后，`AnimatedVisibility` 会优先解析成
-        // RowScope 的那个扩展（把子项当行内元素排），我们要的是普通的浮层版本
-        androidx.compose.animation.AnimatedVisibility(
-            visible = showLoginPrompt,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = baseMetrics.contentBottom)
-        ) {
-            LoginPromptBar(
-                onLogin = { openLogin() },
-                onDismiss = { viewModel.dismissLoginPrompt() },
-                onHeightChange = { loginBarHeightPx = it }
-            )
+        // 悬浮登录条与悬浮底栏：手机 Glasmio 下采样 rootNavBackdrop，让白底卡片/课表滚过药丸时实时折射
+        val chromeWrapper: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+            if (rootNavBackdrop != null) {
+                CompositionLocalProvider(LocalGlassBackdrop provides rootNavBackdrop) { inner() }
+            } else {
+                inner()
+            }
         }
-
-        // 悬浮导航栏（底部加 insets，避开手势导航条/虚拟按键）
-        // 平板上不画：导航已经在左侧竖栏里了
-        if (!widthClass.usesNavRail && !hideProfileChrome &&
-            currentTab != MainTab.AI_CHAT &&
-            !(currentTab == MainTab.NOTES && noteImmersive)
-        ) {
-            FloatingBottomBar(
-                currentTab = currentTab,
-                onTabSelected = { currentTab = it },
+        chromeWrapper {
+            // 未登录 → 每次启动在底部提示一次（不记忆、不打扰已登录用户）
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showLoginPrompt,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-            )
+                    .padding(bottom = baseMetrics.contentBottom)
+            ) {
+                LoginPromptBar(
+                    onLogin = { openLogin() },
+                    onDismiss = { viewModel.dismissLoginPrompt() },
+                    onHeightChange = { loginBarHeightPx = it }
+                )
+            }
+
+            // 悬浮导航栏（底部加 insets，避开手势导航条/虚拟按键）
+            // 平板上不画：导航已经在左侧竖栏里了
+            if (!widthClass.usesNavRail && !hideProfileChrome &&
+                currentTab != MainTab.AI_CHAT &&
+                !(currentTab == MainTab.NOTES && noteImmersive)
+            ) {
+                FloatingBottomBar(
+                    currentTab = currentTab,
+                    onTabSelected = { currentTab = it },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                )
+            }
         }
 
             }
         }
 
-        // ── 作业 / 考试清单（全屏，盖住学习页）──
-        if (showWorks) {
-            ChaoxingWorksScreen(
-                report = chaoxingVisible,
-                loggedIn = chaoxingLoggedIn,
-                syncing = chaoxingSyncing,
-                syncProgress = chaoxingProgress,
-                // 考试页签只显示教务考试安排（用户口径：考试数据来自学校，不是超星）
-                jwxtExams = uiState.exams,
-                jwxtExamsLoading = uiState.examLoading,
-                jwxtExamsError = uiState.examError,
-                jwxtExamsFetchedAt = uiState.examFetchedAt,
-                jwxtLoggedIn = uiState.isLoggedIn,
-                onBack = { showWorks = false },
-                onSync = { syncChaoxing() },
-                onRefreshJwxtExams = { viewModel.refreshExams() },
-                onOpenWork = { work ->
-                    val url = ChaoxingWebActivity.normalizeUrl(work.detailUrl)
-                    if (url == null) {
-                        toast(context, "这条作业没有详情链接")
-                    } else {
-                        ChaoxingWebActivity.start(context, url, work.title)
-                    }
-                },
-                ignoredCount = ignoredWorkKeys.size,
-                onIgnoreWork = { work ->
-                    val next = ignoredWorkKeys + work.ignoreKey
-                    ignoredWorkKeys = next
-                    IgnoredWorksStore.save(context, next)
-                    toast(context, "已忽略这条作业，可在筛选行右侧恢复")
-                },
-                onRestoreIgnored = {
-                    ignoredWorkKeys = emptySet()
-                    IgnoredWorksStore.clear(context)
-                    toast(context, "已恢复全部忽略的作业")
-                },
-                onOpenNotice = { notice ->
-                    val url = ChaoxingWebActivity.normalizeUrl(notice.url)
-                    if (url == null) toast(context, "这条通知没有详情链接")
-                    else ChaoxingWebActivity.start(context, url, notice.title)
-                },
-                initialTab = worksInitialTab
-            )
+        // ── 作业 / 考试清单（全屏，手机 Glasmio 走原生 iOS 26 侧滑推入弹簧动画）──
+        val iosPushSpring = remember {
+            spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 1f, stiffness = 438.65f)
         }
-
-        // ── 电子课本：教材库（列表）──
-        if (showTextbooks && readingTextbook == null) {
-            TextbookLibraryScreen(
-                textbooks = textbooks,
-                importingName = importingName,
-                importDone = importDone,
-                importTotal = importTotal,
-                onImport = { uris -> importTextbooks(uris) },
-                onOpen = { book -> readingTextbook = book },
-                onDelete = { book -> scope.launch { textbookStore.delete(book.id) } },
-                onBack = { showTextbooks = false }
-            )
-        }
-
-        // ── 电子课本：阅读器（全屏，盖住教材库）──
-        readingTextbook?.let { book ->
-            TextbookReaderScreen(
-                textbook = book,
-                file = textbookStore.fileOf(book),
-                onBack = { readingTextbook = null },
-                onProgress = { page ->
-                    scope.launch { textbookStore.updateProgress(book.id, page) }
+        if (isGlasmioPhone) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showWorks,
+                enter = slideInHorizontally(iosPushSpring) { it },
+                exit = slideOutHorizontally(iosPushSpring) { it }
+            ) {
+                ChaoxingWorksScreen(
+                    report = chaoxingVisible,
+                    loggedIn = chaoxingLoggedIn,
+                    syncing = chaoxingSyncing,
+                    syncProgress = chaoxingProgress,
+                    jwxtExams = uiState.exams,
+                    jwxtExamsLoading = uiState.examLoading,
+                    jwxtExamsError = uiState.examError,
+                    jwxtExamsFetchedAt = uiState.examFetchedAt,
+                    jwxtLoggedIn = uiState.isLoggedIn,
+                    onBack = { showWorks = false },
+                    onSync = { syncChaoxing() },
+                    onRefreshJwxtExams = { viewModel.refreshExams() },
+                    onOpenWork = { work ->
+                        val url = ChaoxingWebActivity.normalizeUrl(work.detailUrl)
+                        if (url == null) {
+                            toast(context, "这条作业没有详情链接")
+                        } else {
+                            ChaoxingWebActivity.start(context, url, work.title)
+                        }
+                    },
+                    ignoredCount = ignoredWorkKeys.size,
+                    onIgnoreWork = { work ->
+                        val next = ignoredWorkKeys + work.ignoreKey
+                        ignoredWorkKeys = next
+                        IgnoredWorksStore.save(context, next)
+                        toast(context, "已忽略这条作业，可在筛选行右侧恢复")
+                    },
+                    onRestoreIgnored = {
+                        ignoredWorkKeys = emptySet()
+                        IgnoredWorksStore.clear(context)
+                        toast(context, "已恢复全部忽略的作业")
+                    },
+                    onOpenNotice = { notice ->
+                        val url = ChaoxingWebActivity.normalizeUrl(notice.url)
+                        if (url == null) toast(context, "这条通知没有详情链接")
+                        else ChaoxingWebActivity.start(context, url, notice.title)
+                    },
+                    initialTab = worksInitialTab
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showTextbooks && readingTextbook == null,
+                enter = slideInHorizontally(iosPushSpring) { it },
+                exit = slideOutHorizontally(iosPushSpring) { it }
+            ) {
+                TextbookLibraryScreen(
+                    textbooks = textbooks,
+                    importingName = importingName,
+                    importDone = importDone,
+                    importTotal = importTotal,
+                    onImport = { uris -> importTextbooks(uris) },
+                    onOpen = { book -> readingTextbook = book },
+                    onDelete = { book -> scope.launch { textbookStore.delete(book.id) } },
+                    onBack = { showTextbooks = false }
+                )
+            }
+            var lastReadingBook by remember { mutableStateOf<Textbook?>(null) }
+            LaunchedEffect(readingTextbook) { if (readingTextbook != null) lastReadingBook = readingTextbook }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = readingTextbook != null,
+                enter = slideInHorizontally(iosPushSpring) { it },
+                exit = slideOutHorizontally(iosPushSpring) { it }
+            ) {
+                lastReadingBook?.let { book ->
+                    TextbookReaderScreen(
+                        textbook = book,
+                        file = textbookStore.fileOf(book),
+                        onBack = { readingTextbook = null },
+                        onProgress = { page ->
+                            scope.launch { textbookStore.updateProgress(book.id, page) }
+                        }
+                    )
                 }
-            )
+            }
+        } else {
+            if (showWorks) {
+                ChaoxingWorksScreen(
+                    report = chaoxingVisible,
+                    loggedIn = chaoxingLoggedIn,
+                    syncing = chaoxingSyncing,
+                    syncProgress = chaoxingProgress,
+                    jwxtExams = uiState.exams,
+                    jwxtExamsLoading = uiState.examLoading,
+                    jwxtExamsError = uiState.examError,
+                    jwxtExamsFetchedAt = uiState.examFetchedAt,
+                    jwxtLoggedIn = uiState.isLoggedIn,
+                    onBack = { showWorks = false },
+                    onSync = { syncChaoxing() },
+                    onRefreshJwxtExams = { viewModel.refreshExams() },
+                    onOpenWork = { work ->
+                        val url = ChaoxingWebActivity.normalizeUrl(work.detailUrl)
+                        if (url == null) {
+                            toast(context, "这条作业没有详情链接")
+                        } else {
+                            ChaoxingWebActivity.start(context, url, work.title)
+                        }
+                    },
+                    ignoredCount = ignoredWorkKeys.size,
+                    onIgnoreWork = { work ->
+                        val next = ignoredWorkKeys + work.ignoreKey
+                        ignoredWorkKeys = next
+                        IgnoredWorksStore.save(context, next)
+                        toast(context, "已忽略这条作业，可在筛选行右侧恢复")
+                    },
+                    onRestoreIgnored = {
+                        ignoredWorkKeys = emptySet()
+                        IgnoredWorksStore.clear(context)
+                        toast(context, "已恢复全部忽略的作业")
+                    },
+                    onOpenNotice = { notice ->
+                        val url = ChaoxingWebActivity.normalizeUrl(notice.url)
+                        if (url == null) toast(context, "这条通知没有详情链接")
+                        else ChaoxingWebActivity.start(context, url, notice.title)
+                    },
+                    initialTab = worksInitialTab
+                )
+            }
+
+            // ── 电子课本：教材库（列表）──
+            if (showTextbooks && readingTextbook == null) {
+                TextbookLibraryScreen(
+                    textbooks = textbooks,
+                    importingName = importingName,
+                    importDone = importDone,
+                    importTotal = importTotal,
+                    onImport = { uris -> importTextbooks(uris) },
+                    onOpen = { book -> readingTextbook = book },
+                    onDelete = { book -> scope.launch { textbookStore.delete(book.id) } },
+                    onBack = { showTextbooks = false }
+                )
+            }
+
+            // ── 电子课本：阅读器（全屏，盖住教材库）──
+            readingTextbook?.let { book ->
+                TextbookReaderScreen(
+                    textbook = book,
+                    file = textbookStore.fileOf(book),
+                    onBack = { readingTextbook = null },
+                    onProgress = { page ->
+                        scope.launch { textbookStore.updateProgress(book.id, page) }
+                    }
+                )
+            }
         }
             }
         }

@@ -153,8 +153,8 @@ fun Study1Theme(
             ) {
                 GlasmioIconProvider(resolver = AppGlasmioIconResolver) {
                     GlasmioBackdropHost(
+                        sampledColor = glasmioColors.groupedBackground,
                         modifier = Modifier.fillMaxSize(),
-                        sampledContent = { GlasmioBackdropLayer(darkTheme) },
                         overlayContent = { appContent() }
                     )
                 }

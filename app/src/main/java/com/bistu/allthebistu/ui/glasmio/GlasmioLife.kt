@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,8 +66,14 @@ import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioOverscrollHost
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.GlasmioVerticalScrollBar
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
@@ -106,89 +115,108 @@ fun GlasmioLifeScreen(
     val horizontal = 16.dp
 
     val scrollState = rememberScrollState()
-    val headerBlurBackdrop = LocalGlassBackdrop.current
+    val pageBackdrop = rememberLayerBackdrop()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerBlurActive by remember { derivedStateOf { scrollState.value > 8 } }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .verticalScroll(scrollState)
-                .padding(start = horizontal, end = horizontal, top = 6.dp, bottom = bottom),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    GlasmioOverscrollHost(modifier = modifier.fillMaxSize()) {
+        GlasmioPullToRefreshBox(
+            isRefreshing = isLoggedIn && loading,
+            onRefresh = { if (isLoggedIn) onRefresh() },
+            modifier = Modifier.fillMaxSize(),
+            indicatorPadding = PaddingValues(top = statusTop + 6.dp)
         ) {
-            GlasmioLargeTitle(
-                title = "生活",
-                subtitle = "沙河校区 · 实时参考",
-                scrollState = scrollState,
-                trailing = {
-                    if (isLoggedIn) {
-                        if (loading) {
-                            GlasmioLoadingLine(
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                                width = 22.dp
-                            )
-                        } else {
-                            GlassIconButton(
-                                symbol = SfSymbol.ArrowClockwise,
-                                contentDescription = "刷新",
-                                onClick = onRefresh,
-                                iconSize = 18.dp
-                            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(pageBackdrop)
+                        .trackBackdropPosition(pageBackdrop)
+                        .background(colors.groupedBackground)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .verticalScroll(scrollState)
+                        .padding(start = horizontal, end = horizontal, top = 6.dp, bottom = bottom),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    GlasmioLargeTitle(
+                        title = "生活",
+                        subtitle = "沙河校区 · 实时参考",
+                        scrollState = scrollState,
+                        trailing = {
+                            if (isLoggedIn) {
+                                if (loading) {
+                                    GlasmioLoadingLine(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        width = 22.dp
+                                    )
+                                } else {
+                                    GlassIconButton(
+                                        symbol = SfSymbol.ArrowClockwise,
+                                        contentDescription = "刷新",
+                                        onClick = onRefresh,
+                                        iconSize = 18.dp
+                                    )
+                                }
+                            }
+                        }
+                    )
+
+                    val rawEntry: @Composable () -> Unit = {
+                        if (isLoggedIn && overview != null) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                GlasmioTextAction(
+                                    text = "查看原始数据",
+                                    onClick = onShowRaw,
+                                    color = colors.secondaryContent
+                                )
+                            }
                         }
                     }
-                }
-            )
 
-            val rawEntry: @Composable () -> Unit = {
-                if (isLoggedIn && overview != null) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        GlasmioTextAction(
-                            text = "查看原始数据",
-                            onClick = onShowRaw,
-                            color = colors.secondaryContent
+                    CampusSectionGlass(
+                        isLoggedIn = isLoggedIn,
+                        overview = overview,
+                        loading = loading,
+                        onLogin = onLogin,
+                        onOpenDetail = onOpenDetail
+                    )
+                    LibrarySeatCard()
+                    EmptyRoomCard()
+                    rawEntry()
+                }
+
+                // 顶部渐进模糊 + compact 小标题：随滚动淡入（1:1 对齐示例 PinnedPage）
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(statusTop + 58.dp)
+                        .progressiveBlurBackdrop(
+                            backdrop = pageBackdrop,
+                            active = headerBlurActive,
+                            alpha = { (scrollState.value / 110f).coerceIn(0f, 1f) }
                         )
-                    }
-                }
-            }
-
-            CampusSectionGlass(
-                isLoggedIn = isLoggedIn,
-                overview = overview,
-                loading = loading,
-                onLogin = onLogin,
-                onOpenDetail = onOpenDetail
-            )
-            LibrarySeatCard()
-            EmptyRoomCard()
-            rawEntry()
-        }
-
-        // 顶部渐进模糊 + compact 小标题：随滚动淡入（示例 PinnedPage 的顶栏行为）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(104.dp)
-                .progressiveBlurBackdrop(
-                    backdrop = headerBlurBackdrop,
-                    active = headerBlurActive,
-                    alpha = { (scrollState.value / 110f).coerceIn(0f, 1f) }
                 )
-        )
-        Text(
-            text = "生活",
-            style = IosTypography.headline,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.content,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 10.dp)
-                .graphicsLayer {
-                    alpha = ((scrollState.value - 90f) / 50f).coerceIn(0f, 1f)
-                }
-        )
+                Text(
+                    text = "生活",
+                    style = IosTypography.headline,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.content,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 10.dp)
+                        .graphicsLayer {
+                            alpha = ((scrollState.value - 90f) / 50f).coerceIn(0f, 1f)
+                        }
+                )
+
+                GlasmioVerticalScrollBar(
+                    state = scrollState,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    trackPadding = PaddingValues(top = statusTop + 58.dp, bottom = bottom)
+                )
+            }
+        }
     }
 
     GlasmioAlertDialog(
@@ -258,7 +286,7 @@ private fun CampusSectionGlass(
 ) {
     val colors = GlasmioTheme.colors
     if (!isLoggedIn) {
-        GlassSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        GlasmioWhiteCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "登录后查看校园卡",
                 style = IosTypography.headline,
@@ -446,7 +474,7 @@ fun GlasmioLibrarySeatCard(
     onOpenReservation: () -> Unit
 ) {
     val colors = GlasmioTheme.colors
-    GlassSurfaceCard(
+    GlasmioWhiteCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onOpenReservation
     ) {
@@ -559,7 +587,7 @@ fun GlasmioEmptyRoomCard(
     onOpen: () -> Unit
 ) {
     val colors = GlasmioTheme.colors
-    GlassSurfaceCard(
+    GlasmioWhiteCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onOpen
     ) {
@@ -764,7 +792,7 @@ fun GlasmioEmptyRoomSheet(
     }
 }
 
-/** 一卡通明细页的 Glasmio 布局。 */
+/** 一卡通明细页的 Glasmio 布局：接入折叠大标题 + 渐进模糊顶栏 + 滚动条 + 玻璃分组列表。 */
 @Composable
 fun GlasmioCardDetailScreen(
     overview: PortalCardApi.Overview,
@@ -773,135 +801,101 @@ fun GlasmioCardDetailScreen(
 ) {
     BackHandler(onBack = onBack)
     val colors = GlasmioTheme.colors
-    Column(
+    GlasmioScrollPage(
+        title = "一卡通明细",
+        subtitle = buildString {
+            append("当月流水 · ${overview.records.size} 笔")
+            overview.records.firstOrNull()?.let {
+                append(" · 同步至 ${shortTime(it.time)}")
+            }
+        },
+        onBack = onBack,
+        spacing = 12.dp,
+        bottomExtra = 16.dp,
         modifier = modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GlassIconButton(
-                symbol = SfSymbol.ChevronBack,
-                contentDescription = "返回",
-                onClick = onBack,
-                iconSize = 18.dp
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "一卡通明细",
-                style = IosTypography.title3,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.content
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = LocalUiMetrics.current.pagePadding)
-                .padding(top = 4.dp, bottom = rememberContentBottomInset(extra = 12.dp)),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "本月消费",
-                            style = IosTypography.footnote,
-                            color = colors.secondaryContent
-                        )
-                        Text(
-                            text = PortalCardApi.formatMoney(overview.monthSpent),
-                            style = IosTypography.title2,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.content
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "网费充值",
-                            style = IosTypography.footnote,
-                            color = colors.secondaryContent
-                        )
-                        Text(
-                            text = overview.networkTopUp?.let {
-                                PortalCardApi.formatMoney(it.amount)
-                            } ?: "--",
-                            style = IosTypography.headline,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.content
-                        )
-                    }
+        GlasmioWhiteCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "本月消费",
+                        style = IosTypography.footnote,
+                        color = colors.secondaryContent
+                    )
+                    Text(
+                        text = PortalCardApi.formatMoney(overview.monthSpent),
+                        style = IosTypography.title2,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.content
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "网费充值",
+                        style = IosTypography.footnote,
+                        color = colors.secondaryContent
+                    )
+                    Text(
+                        text = overview.networkTopUp?.let {
+                            PortalCardApi.formatMoney(it.amount)
+                        } ?: "--",
+                        style = IosTypography.headline,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.content
+                    )
                 }
             }
+        }
 
-            Text(
-                text = buildString {
-                    append("当月流水 · ${overview.records.size} 笔")
-                    overview.records.firstOrNull()?.let {
-                        append(" · 同步至 ${shortTime(it.time)}")
-                    }
-                },
-                style = IosTypography.footnote,
-                color = colors.secondaryContent,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            Text(
-                text = "每笔下面显示的是交易后的卡内余额；实时余额请到微信企业号「信息科大E卡通」查看。",
-                style = IosTypography.caption1,
-                lineHeight = 16.sp,
-                color = colors.secondaryContent.copy(alpha = 0.8f),
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+        Text(
+            text = "每笔下面显示的是交易后的卡内余额；实时余额请到微信企业号「信息科大E卡通」查看。",
+            style = IosTypography.caption1,
+            lineHeight = 16.sp,
+            color = colors.secondaryContent.copy(alpha = 0.85f),
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
 
-            if (overview.records.isEmpty()) {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "本月还没有消费记录",
-                            style = IosTypography.subheadline,
-                            color = colors.secondaryContent
-                        )
-                    }
+        if (overview.records.isEmpty()) {
+            GlasmioWhiteCard(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "本月还没有消费记录",
+                        style = IosTypography.subheadline,
+                        color = colors.secondaryContent
+                    )
                 }
-            } else {
-                GlasmioGroupedList {
-                    overview.records.forEachIndexed { index, r ->
-                        GlasmioListRow(
-                            title = r.merchant,
-                            subtitle = buildString {
-                                append(shortTime(r.time))
-                                if (r.balance.isFinite()) {
-                                    append(" · 交易后余额 ")
-                                    append(PortalCardApi.formatMoney(r.balance))
-                                }
-                            },
-                            showTopSeparator = index > 0,
-                            trailing = {
-                                Text(
-                                    text = PortalCardApi.formatMoney(r.amount, withSign = true),
-                                    style = IosTypography.subheadline,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (r.amount > 0) colors.accent else colors.content
-                                )
+            }
+        } else {
+            GlasmioGroupedList {
+                overview.records.forEachIndexed { index, r ->
+                    GlasmioListRow(
+                        title = r.merchant,
+                        subtitle = buildString {
+                            append(shortTime(r.time))
+                            if (r.balance.isFinite()) {
+                                append(" · 交易后余额 ")
+                                append(PortalCardApi.formatMoney(r.balance))
                             }
-                        )
-                    }
+                        },
+                        showTopSeparator = index > 0,
+                        trailing = {
+                            Text(
+                                text = PortalCardApi.formatMoney(r.amount, withSign = true),
+                                style = IosTypography.subheadline,
+                                fontWeight = FontWeight.Medium,
+                                color = if (r.amount > 0) colors.accent else colors.content
+                            )
+                        }
+                    )
                 }
             }
         }

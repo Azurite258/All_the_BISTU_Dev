@@ -261,40 +261,49 @@ fun LifeScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // 明细页：整页覆盖
-    if (showDetail && overview != null) {
-        if (isGlasmio) {
-            GlasmioCardDetailScreen(
-                overview = overview!!,
-                onBack = { showDetail = false },
-                modifier = modifier
-            )
-        } else {
-            CardDetailScreen(
-                overview = overview!!,
-                onBack = { showDetail = false },
-                modifier = modifier
-            )
+    // 手机 Glasmio：生活主页 ↔ 一卡通明细走原生 iOS 26 视差推入/返回弹簧动画
+    if (isGlasmio) {
+        val showingDetail = showDetail && overview != null
+        com.bistu.allthebistu.ui.glasmio.GlasmioPushNav(
+            targetState = showingDetail,
+            depthOf = { if (it) 1 else 0 },
+            modifier = modifier,
+            label = "GlasmioLifeNav"
+        ) { inDetail ->
+            if (inDetail && overview != null) {
+                GlasmioCardDetailScreen(
+                    overview = overview!!,
+                    onBack = { showDetail = false },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                GlasmioLifeScreen(
+                    isLoggedIn = AuthHolder.isLoggedIn,
+                    overview = overview,
+                    loading = loading,
+                    onLogin = { context.startActivity(Intent(context, NativeLoginActivity::class.java)) },
+                    onRefresh = { load() },
+                    onOpenDetail = { if (overview != null) showDetail = true },
+                    showRaw = showRaw,
+                    onShowRaw = { showRaw = true },
+                    onDismissRaw = { showRaw = false },
+                    showElectricNotice = showElectricNotice,
+                    onDismissElectricNotice = { showElectricNotice = false },
+                    onGoWeChat = {
+                        if (!WeChatEntry.openWeChat(context)) WeChatEntry.openWeCom(context)
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
         return
     }
 
-    if (isGlasmio) {
-        GlasmioLifeScreen(
-            isLoggedIn = AuthHolder.isLoggedIn,
-            overview = overview,
-            loading = loading,
-            onLogin = { context.startActivity(Intent(context, NativeLoginActivity::class.java)) },
-            onRefresh = { load() },
-            onOpenDetail = { if (overview != null) showDetail = true },
-            showRaw = showRaw,
-            onShowRaw = { showRaw = true },
-            onDismissRaw = { showRaw = false },
-            showElectricNotice = showElectricNotice,
-            onDismissElectricNotice = { showElectricNotice = false },
-            onGoWeChat = {
-                if (!WeChatEntry.openWeChat(context)) WeChatEntry.openWeCom(context)
-            },
+    // 明细页：整页覆盖
+    if (showDetail && overview != null) {
+        CardDetailScreen(
+            overview = overview!!,
+            onBack = { showDetail = false },
             modifier = modifier
         )
         return

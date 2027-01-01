@@ -19,12 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +59,11 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioOverscrollHost
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
@@ -91,28 +90,34 @@ fun GlasmioScheduleScreen(
     actions: CourseActions = CourseActions()
 ) {
     val result = uiState.loadResult
-    when {
-        uiState.isLoading && result == null -> GlasmioScheduleLoading(modifier)
-        result?.data != null -> GlasmioScheduleContent(
-            data = result.data,
-            source = result.source,
-            timestamp = result.timestamp,
-            error = result.error,
-            isDark = isDark,
-            settings = settings,
-            patches = uiState.patches,
-            actions = actions,
-            isLoggedIn = uiState.isLoggedIn,
-            isRefreshing = uiState.isRefreshing,
-            autoLoginHint = uiState.autoLoginHint,
-            onRefresh = onRefresh,
-            onAddEvent = onAddEvent,
-            onReminderSettings = onReminderSettings,
-            onOpenLogin = onOpenLogin,
-            modifier = modifier
-        )
-        else -> GlasmioScheduleError(result?.error, onRefresh, modifier)
-    }
+    GlasmioBackdropHost(
+        modifier = modifier.fillMaxSize(),
+        sampledContent = { GlasmioBackdropLayer(isDark = isDark) },
+        overlayContent = {
+            when {
+                uiState.isLoading && result == null -> GlasmioScheduleLoading(Modifier.fillMaxSize())
+                result?.data != null -> GlasmioScheduleContent(
+                    data = result.data,
+                    source = result.source,
+                    timestamp = result.timestamp,
+                    error = result.error,
+                    isDark = isDark,
+                    settings = settings,
+                    patches = uiState.patches,
+                    actions = actions,
+                    isLoggedIn = uiState.isLoggedIn,
+                    isRefreshing = uiState.isRefreshing,
+                    autoLoginHint = uiState.autoLoginHint,
+                    onRefresh = onRefresh,
+                    onAddEvent = onAddEvent,
+                    onReminderSettings = onReminderSettings,
+                    onOpenLogin = onOpenLogin,
+                    modifier = Modifier.fillMaxSize()
+                )
+                else -> GlasmioScheduleError(result?.error, onRefresh, Modifier.fillMaxSize())
+            }
+        }
+    )
 }
 
 @Composable
@@ -191,7 +196,6 @@ private fun GlasmioScheduleError(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GlasmioScheduleContent(
     data: ScheduleData,
@@ -269,7 +273,6 @@ private fun GlasmioScheduleContent(
     val termWeek = data.termWeekOf(currentWeek)
 
     val vScroll = rememberScrollState()
-    val pullState = rememberPullToRefreshState()
 
     val renderCourseDetail: @Composable (Course) -> Unit = { course ->
         CourseDetailSheet(
@@ -292,11 +295,13 @@ private fun GlasmioScheduleContent(
         )
     }
 
-    // 网格玻璃板：表头固定 + 横向翻周 + 纵向滚节次
+    // 网格玻璃板：表头固定 + 横向翻周 + 纵向滚节次（接入原生 RegularLarge 玻璃与橡皮筋回弹）
     val gridCard: @Composable (Modifier) -> Unit = { gridModifier ->
         GlassSurface(
             modifier = gridModifier,
             shape = ContinuousRoundedRectangle(26.dp),
+            material = NavigationGlassMaterial.RegularLarge,
+            opticalHighlightBoost = 0.16f,
             contentAlignment = Alignment.TopStart
         ) {
             if (data.courses.isEmpty()) {
@@ -334,19 +339,21 @@ private fun GlasmioScheduleContent(
                         overscrollEffect = null
                     ) { page ->
                         val weekNumber = weeks.getOrNull(page) ?: return@HorizontalPager
-                        Box(modifier = Modifier.verticalScroll(vScroll)) {
-                            ScheduleGrid(
-                                data = data,
-                                weekNumber = weekNumber,
-                                todayDayOfWeek = DateUtils.todayDayOfWeek(),
-                                colorScheme = settings.colorScheme,
-                                isDark = isDark,
-                                termStartDate = TERM_START_DATE,
-                                fontLevel = settings.fontLevel,
-                                paletteIndex = paletteIndex,
-                                onCourseClick = { selectedCourse = it },
-                                showHeader = false
-                            )
+                        GlasmioOverscrollHost(modifier = Modifier.fillMaxSize()) {
+                            Box(modifier = Modifier.verticalScroll(vScroll)) {
+                                ScheduleGrid(
+                                    data = data,
+                                    weekNumber = weekNumber,
+                                    todayDayOfWeek = DateUtils.todayDayOfWeek(),
+                                    colorScheme = settings.colorScheme,
+                                    isDark = isDark,
+                                    termStartDate = TERM_START_DATE,
+                                    fontLevel = settings.fontLevel,
+                                    paletteIndex = paletteIndex,
+                                    onCourseClick = { selectedCourse = it },
+                                    showHeader = false
+                                )
+                            }
                         }
                     }
                 }
@@ -382,18 +389,14 @@ private fun GlasmioScheduleContent(
                     .clickable(onClick = onOpenLogin)
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        Box(
+        GlasmioPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pullToRefresh(
-                    isRefreshing = isRefreshing,
-                    state = pullState,
-                    enabled = !vScroll.canScrollBackward,
-                    onRefresh = onRefresh
-                )
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -414,18 +417,6 @@ private fun GlasmioScheduleContent(
                         .fillMaxWidth()
                         .padding(bottom = scheduleBottomInset)
                 )
-            }
-            PullToRefreshDefaults.Indicator(
-                state = pullState,
-                isRefreshing = isRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-            var wasRefreshing by remember { mutableStateOf(false) }
-            LaunchedEffect(isRefreshing) {
-                if (wasRefreshing && !isRefreshing) {
-                    pullState.animateToHidden()
-                }
-                wasRefreshing = isRefreshing
             }
         }
     }

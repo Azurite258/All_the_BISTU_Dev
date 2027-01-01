@@ -79,10 +79,10 @@ object AppWallpaper {
  */
 @Composable
 fun pageBackgroundColor(): Color =
-    if (AppWallpaper.enabled || LocalUiMetrics.current.glowBackdrop ||
-        (LocalUiStyle.current == UiStyle.GLASMIO && !currentWindowWidthClass().usesNavRail)
-    ) {
+    if (AppWallpaper.enabled || LocalUiMetrics.current.glowBackdrop) {
         Color.Transparent
+    } else if (LocalUiStyle.current == UiStyle.GLASMIO && !currentWindowWidthClass().usesNavRail) {
+        io.github.neoruaa.glasmio.core.GlasmioTheme.colors.groupedBackground
     } else {
         MaterialTheme.colorScheme.background
     }

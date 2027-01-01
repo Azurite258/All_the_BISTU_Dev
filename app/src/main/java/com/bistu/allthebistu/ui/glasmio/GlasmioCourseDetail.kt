@@ -29,10 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bistu.allthebistu.data.Course
 import com.bistu.allthebistu.data.patch.PatchScope
-import com.bistu.allthebistu.ui.components.WheelPicker
 import com.bistu.allthebistu.ui.schedule.PeriodTimes
 import com.bistu.allthebistu.ui.schedule.formatWeeks
-import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
@@ -42,8 +40,12 @@ import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioPickerComponent
+import io.github.neoruaa.glasmio.ui.GlasmioPickerView
+import io.github.neoruaa.glasmio.ui.GlasmioTextField
 
 private const val GLASMIO_MAX_SECTION = 14
 private val GlasmioDayNames = listOf("一", "二", "三", "四", "五", "六", "日")
@@ -133,12 +135,13 @@ fun GlasmioCourseDetailBody(
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            ) {
                 SfIcon(systemName = "pencil", contentDescription = null, size = 16.dp, tint = colors.secondaryContent)
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -147,25 +150,21 @@ fun GlasmioCourseDetailBody(
                     color = colors.secondaryContent,
                     modifier = Modifier.weight(1f)
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlasmioChoicePill(
-                        label = "仅本周",
-                        selected = noteScope == PatchScope.WEEK,
-                        onClick = { onNoteScopeChange(PatchScope.WEEK) }
-                    )
-                    GlasmioChoicePill(
-                        label = "所有周",
-                        selected = noteScope == PatchScope.ALL,
-                        onClick = { onNoteScopeChange(PatchScope.ALL) }
-                    )
-                }
+                GlasmioSegmented(
+                    items = listOf(PatchScope.WEEK to "仅本周", PatchScope.ALL to "所有周"),
+                    selected = noteScope,
+                    onSelected = onNoteScopeChange,
+                    modifier = Modifier.width(156.dp),
+                    height = 32.dp
+                )
             }
-            GlasmioInputField(
-                value = noteText,
-                onValueChange = onNoteChange,
-                placeholder = if (noteScope == PatchScope.WEEK) "第 $currentWeek 周备注（可不填）" else "备注（可不填）",
-                modifier = Modifier.fillMaxWidth()
-            )
+            GlasmioGroupedList {
+                GlasmioTextField(
+                    value = noteText,
+                    onValueChange = onNoteChange,
+                    placeholder = if (noteScope == PatchScope.WEEK) "第 $currentWeek 周备注（可不填）" else "备注（可不填）"
+                )
+            }
         }
 
         Row(
@@ -236,56 +235,48 @@ fun GlasmioCourseEditSheet(
                 )
             }
         }
-        GlasmioFieldLabel("节次")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "开始",
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                WheelPicker(
-                    index = begin - 1,
-                    count = GLASMIO_MAX_SECTION,
-                    onIndexChange = {
-                        begin = it + 1
-                        if (end < begin) end = begin
+        GlasmioCardTitle("节次")
+        val beginLabels = remember { (1..GLASMIO_MAX_SECTION).map { "第 $it 节" } }
+        val endLabels = remember(begin) { (begin..GLASMIO_MAX_SECTION).map { "至 第 $it 节" } }
+        GlasmioGroupedList {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlasmioPickerView(
+                    components = listOf(
+                        GlasmioPickerComponent(
+                            labels = beginLabels,
+                            selectedRow = (begin - 1).coerceIn(0, beginLabels.lastIndex),
+                            contentDescription = "开始节次"
+                        ),
+                        GlasmioPickerComponent(
+                            labels = endLabels,
+                            selectedRow = (end - begin).coerceIn(0, endLabels.lastIndex),
+                            contentDescription = "结束节次"
+                        )
+                    ),
+                    onSelectedRowChange = { comp, row ->
+                        if (comp == 0) {
+                            begin = (row + 1).coerceIn(1, GLASMIO_MAX_SECTION)
+                            if (end < begin) end = begin
+                        } else {
+                            end = (begin + row).coerceIn(begin, GLASMIO_MAX_SECTION)
+                        }
                     },
-                    formatter = { "第 ${it + 1} 节" },
-                    itemHeight = 34.dp,
-                    visibleItems = 3
-                )
-            }
-            Text(
-                text = "至",
-                style = IosTypography.footnote,
-                color = colors.secondaryContent,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "结束",
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                WheelPicker(
-                    index = end - begin,
-                    count = GLASMIO_MAX_SECTION - begin + 1,
-                    onIndexChange = { end = begin + it },
-                    formatter = { "第 ${begin + it} 节" },
-                    itemHeight = 34.dp,
-                    visibleItems = 3
+                    modifier = Modifier.fillMaxWidth(),
+                    rowHeight = 30.dp,
+                    visibleRowCount = 5
                 )
             }
         }
-        GlasmioFieldLabel("教室")
-        GlasmioInputField(value = room, onValueChange = { room = it }, placeholder = "例如 XXD-202(智)", modifier = Modifier.fillMaxWidth())
-        GlasmioFieldLabel("教师")
-        GlasmioInputField(value = teacher, onValueChange = { teacher = it }, placeholder = "例如 雷丙寅", modifier = Modifier.fillMaxWidth())
+        GlasmioCardTitle("教室与教师")
+        GlasmioGroupedList {
+            GlasmioTextField(value = room, onValueChange = { room = it }, placeholder = "教室，例如 XXD-202(智)")
+            GlasmioTextField(value = teacher, onValueChange = { teacher = it }, placeholder = "教师，例如 雷丙寅")
+        }
         Spacer(Modifier.height(4.dp))
         GlassPillButton(
             text = "保存",
@@ -342,15 +333,31 @@ fun GlasmioCourseCloneSheet(
                 )
             }
         }
-        GlasmioFieldLabel("开始节次")
-        WheelPicker(
-            index = begin - 1,
-            count = (GLASMIO_MAX_SECTION - course.sectionCount + 1).coerceAtLeast(1),
-            onIndexChange = { begin = it + 1 },
-            formatter = { "第 ${it + 1} 节" },
-            itemHeight = 36.dp,
-            visibleItems = 3
-        )
+        GlasmioCardTitle("开始节次")
+        val maxStart = (GLASMIO_MAX_SECTION - course.sectionCount + 1).coerceAtLeast(1)
+        val cloneLabels = remember(maxStart) { (1..maxStart).map { "第 $it 节开始" } }
+        GlasmioGroupedList {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlasmioPickerView(
+                    components = listOf(
+                        GlasmioPickerComponent(
+                            labels = cloneLabels,
+                            selectedRow = (begin - 1).coerceIn(0, cloneLabels.lastIndex),
+                            contentDescription = "开始节次"
+                        )
+                    ),
+                    onSelectedRowChange = { _, row -> begin = (row + 1).coerceIn(1, maxStart) },
+                    modifier = Modifier.fillMaxWidth(),
+                    rowHeight = 30.dp,
+                    visibleRowCount = 5
+                )
+            }
+        }
         Text(
             text = "从第 $begin 节排到第 $end 节，周次和这门课一致",
             style = IosTypography.caption1,

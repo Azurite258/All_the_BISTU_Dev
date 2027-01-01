@@ -41,11 +41,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.LocalGlassAppearance
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
-import io.github.neoruaa.glasmio.glass.navigationGlassBackground
-import io.github.neoruaa.glasmio.glass.rememberNavigationInnerShadows
+import io.github.neoruaa.glasmio.ui.glasmioGroupedListBackground
+import com.kyant.capsule.ContinuousRoundedRectangle
 import kotlinx.coroutines.launch
 
 /**
@@ -72,10 +69,11 @@ fun Modifier.styleCard(
     // 平板浅色默认卡片走液态玻璃，带半透明渐变、彩光投影和蓝紫/高光边缘；
     // 手机端保持原有 iOS 卡片配色与质感不再改动；深色保持无光感的扁平深灰卡片。
     val liquid = !isDark && isTablet && m.glowBackdrop && color == baseColor
-    // Glasmio 手机端：默认卡片统一升级为原生 Liquid Glass 材质（折射 + 高光 + 内阴影 + 按压弹性），
-    // 只替换 Modifier 绘制链，不改调用方的布局层级；平板与旧三套外观保持原路径。
+    // Glasmio 手机端：普通页面默认卡片严格对齐官方示例 APP 的 Apple 白底卡片（glasmioGroupedListBackground +
+    // ContinuousRoundedRectangle(26.dp) + 轻按弹性反馈），让文字清晰锐利、同时滚过底部玻璃药丸时产生真实折射；
+    // 课表大板与学习页 Hero 卡等壁纸场景另走 GlassSurface 液态玻璃。平板与旧三套外观保持原路径。
     if (LocalUiStyle.current == UiStyle.GLASMIO && !isTablet && color == baseColor) {
-        return this.glasmioGlassCardSurface(shape)
+        return this.glasmioAppleCardSurface()
     }
     return this
         .then(
@@ -149,22 +147,16 @@ fun Modifier.styleCard(
 }
 
 /**
- * Glasmio 手机卡片玻璃底：与 GlassSurface 同源的 navigationGlassBackground 材质。
- * 按压通过 Initial pass 被动观察（不消费事件，不影响子按钮/滚动），超过 touchSlop 视为滚动取消按压。
+ * Glasmio 手机端标准 Apple 卡片底：与官方示例 APP 的 GlasmioCard / GlasmioGroupedList 完全同源，
+ * 浅色纯白 #FFFFFF / 深色深灰 #1C1C1E + 连续超椭圆圆角 + 被动轻按弹性反馈（不抢子按钮/滚动）。
  */
-private fun Modifier.glasmioGlassCardSurface(shape: Shape): Modifier = composed {
-    val colors = GlasmioTheme.colors
-    val appearance = LocalGlassAppearance.current
-    val backdrop = LocalGlassBackdrop.current
-    val innerShadows = rememberNavigationInnerShadows(true)
+private fun Modifier.glasmioAppleCardSurface(): Modifier = composed {
+    val cardShape = remember { ContinuousRoundedRectangle(26.dp) }
     val scope = rememberCoroutineScope()
     val pressProgress = remember { Animatable(0f) }
-    val pressState = remember(pressProgress) {
-        derivedStateOf { pressProgress.value.coerceIn(-0.3f, 1.2f) }
-    }
     val pressLayer: GraphicsLayerScope.() -> Unit = remember(pressProgress) {
         {
-            val s = 1f - 0.022f * pressProgress.value.coerceIn(-0.3f, 1f)
+            val s = 1f - 0.024f * pressProgress.value.coerceIn(0f, 1f)
             scaleX = s
             scaleY = s
         }
@@ -178,7 +170,7 @@ private fun Modifier.glasmioGlassCardSurface(shape: Shape): Modifier = composed 
                 val upJob = scope.launch {
                     pressProgress.animateTo(
                         1f,
-                        spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium)
+                        spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
                     )
                 }
                 var tracking = true
@@ -195,23 +187,12 @@ private fun Modifier.glasmioGlassCardSurface(shape: Shape): Modifier = composed 
                 scope.launch {
                     pressProgress.animateTo(
                         0f,
-                        spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow)
+                        spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMediumLow)
                     )
                 }
             }
         }
-        .navigationGlassBackground(
-            backdrop = backdrop,
-            shape = { shape },
-            containerColor = colors.container,
-            navigationMaterial = true,
-            innerShadows = innerShadows,
-            isDark = colors.isDark,
-            pressProgressState = pressState,
-            appearance = appearance,
-            opticalHighlightBoost = if (colors.isDark) 0.16f else 0.24f,
-            material = NavigationGlassMaterial.RegularMedium
-        )
+        .glasmioGroupedListBackground(cardShape)
 }
 
 /**
