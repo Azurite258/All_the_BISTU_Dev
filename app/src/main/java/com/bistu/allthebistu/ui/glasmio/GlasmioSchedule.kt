@@ -365,12 +365,11 @@ private fun GlasmioScheduleContent(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 16.dp)
     ) {
         GlasmioLargeTitle(
             title = "课表",
             subtitle = statusText,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
             trailing = {
                 GlassIconButton("plus", "添加日程", onAddEvent)
                 GlassIconButton("bell", "日程提醒", onReminderSettings)
@@ -384,13 +383,14 @@ private fun GlasmioScheduleContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .padding(top = 4.dp, start = 4.dp)
+                    .padding(top = 4.dp, start = 20.dp, end = 16.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onOpenLogin)
             )
         }
-        Spacer(Modifier.height(12.dp))
 
+        // GlasmioPullToRefreshBox 内部带 clipToBounds()，必须铺满全宽并把 padding 放在子列内部，
+        // 避免裁切 GlassSurface 的外扩柔和投影而出现灰色矩形框。
         GlasmioPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -399,7 +399,9 @@ private fun GlasmioScheduleContent(
                 .fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 GlasmioWeekSelector(

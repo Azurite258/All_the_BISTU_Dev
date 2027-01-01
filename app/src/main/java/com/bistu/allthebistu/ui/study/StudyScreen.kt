@@ -160,6 +160,35 @@ fun StudyScreen(
         return
     }
 
+    // 手机端 Glasmio：走 1:1 官方混合架构（Materials 壁纸玻璃顶卡 + Apple 白底卡片 + 折叠大标题）
+    if (LocalUiStyle.current == UiStyle.GLASMIO && !currentWindowWidthClass().usesNavRail) {
+        com.bistu.allthebistu.ui.glasmio.GlasmioStudyScreen(
+            uiState = uiState,
+            week = week,
+            totalWeeks = totalWeeks,
+            todayDow = todayDow,
+            agenda = agenda,
+            todayCourses = todayCourses,
+            nowMinutes = nowMinutes,
+            paletteIndex = paletteIndex,
+            colorScheme = colorScheme,
+            isDark = isDark,
+            textbookCount = textbookCount,
+            chaoxingLoggedIn = chaoxingLoggedIn,
+            chaoxingSyncing = chaoxingSyncing,
+            chaoxingProgress = chaoxingProgress,
+            chaoxingReport = chaoxingReport,
+            onEventClick = onEventClick,
+            onAddEvent = onAddEvent,
+            onOpenTextbooks = onOpenTextbooks,
+            onOpenChaoxing = onOpenChaoxing,
+            onReloginChaoxing = onReloginChaoxing,
+            onOpenExams = onOpenExams,
+            modifier = modifier
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()

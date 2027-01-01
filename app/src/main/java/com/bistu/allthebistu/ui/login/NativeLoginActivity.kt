@@ -7,6 +7,7 @@ import android.os.Looper
 import com.bistu.allthebistu.data.log.AppLog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -333,6 +335,7 @@ class NativeLoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         setContent {
             // 同超星登录页：主题/风格要按用户在「我的 → 外观」里的选择来，
@@ -341,6 +344,13 @@ class NativeLoginActivity : ComponentActivity() {
             val settingsStore = remember { SettingsStore(context) }
             val settings by settingsStore.settings.collectAsState(initial = AppSettings())
             Study1Theme(themeMode = settings.themeMode, uiStyle = settings.uiStyle, accentColor = settings.accentColor) {
+                val isDarkNow = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                androidx.compose.runtime.SideEffect {
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !isDarkNow
+                        isAppearanceLightNavigationBars = !isDarkNow
+                    }
+                }
                 Surface(modifier = Modifier.fillMaxSize()) {
                     NativeLoginScreen(
                         onClose = { finish() },
@@ -389,6 +399,234 @@ fun NativeLoginScreen(
     fun addLog(msg: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(Date())
         logs = (logs + "[$time] $msg").takeLast(40)
+    }
+
+    val submitLogin: () -> Unit = {
+        if (username.isBlank() || password.isBlank()) {
+            addLog("学号和密码不能为空")
+        } else if (TestAccount.matches(username.trim(), password)) {
+            loading = true
+            logs = emptyList()
+            scope.launch {
+                val profile = TestAccount.newProfile()
+                addLog("正在连接服务器…")
+                delay(450)
+                addLog("TLS 握手完成，SSO 会话已建立")
+                delay(350)
+                addLog("正在同步教务 / 一卡通 / 学业数据…")
+                AuthHolder.setTestSession(context, profile)
+                SettingsStore(context).setNickname(profile.nickname)
+                delay(400)
+                addLog("[完成] 登录成功（本地测试会话）")
+                addLog("服务器: info.bistu.edu.cn · 已连接")
+                addLog("学号 ${profile.studentNo}")
+                addLog("${profile.college} · ${profile.major} · ${profile.className}")
+                addLog("一卡通余额: ∞")
+                success = true
+                loading = false
+                delay(450)
+                onSuccess()
+            }
+        } else {
+            loading = true
+            logs = emptyList()
+            scope.launch {
+                try {
+                    addLog("正在建立 SSO 会话…")
+                    val result = auth.fullLogin(username.trim(), password)
+                    addLog(
+                        "登录返回: code=${result.code} " +
+                            result.message.lineSequence().first().take(40)
+                    )
+                    if (result.code == BistuAuth.CODE_FLOWKEY_MISSING) {
+                        addLog(
+                            "会话状态: flowKey " +
+                                auth.getFlowKey().let {
+                                    if (it.isBlank()) "缺失" else "${it.length} 字符"
+                                }
+                        )
+                    }
+                    if (result.isSuccess) {
+                        addLog("[完成] 统一身份认证登录成功！")
+                        if (result.jwxtReady) {
+                            addLog("教务系统会话已建立，正在获取课表…")
+                            runCatching { JwxtApi(auth).fetchSchedule() }
+                                .onSuccess { schedule ->
+                                    addLog("[完成] 课表获取成功！")
+                                    addLog("共 ${schedule.courses.size} 条课程")
+                                    addLog("学生: ${schedule.studentName}")
+                                    addLog("班级: ${schedule.className}")
+                                    addLog("学期: ${schedule.termCode}")
+                                }
+                                .onFailure { e ->
+                                    addLog("[提示] 课表暂时没拉到：${LoadErrorText.describe(e)}")
+                                }
+                        } else {
+                            addLog("[提示] 已登录，但教务系统没连上")
+                            addLog("提示: 教务系统只对校园网开放，校外请先连校园网或学校 VPN。")
+                            addLog("登录状态已保存，连上校园网后打开 App 会自动同步。")
+                        }
+                        AuthHolder.setAuth(auth, context)
+                        SessionStore(context).saveUsername(username.trim())
+                        addLog("[完成] 会话已保存，下次启动免登录")
+                        success = true
+                    } else {
+                        addLog("[失败] ${result.friendlyMessage}")
+                        when {
+                            result.code == BistuAuth.CODE_SSO_UNAVAILABLE ->
+                                addLog("提示: 这不是你的账号被限制，也和校园网/VPN 无关；过几分钟再试即可")
+                            result.isSessionIssue ->
+                                addLog("提示: 若连校园网，请先在浏览器完成上网认证；关闭 VPN/代理后再试")
+                        }
+                        cooldown = if (result.code == BistuAuth.CODE_SSO_UNAVAILABLE) 0
+                        else LOGIN_COOLDOWN_SECONDS
+                        failDialog = if (result.isLocked) {
+                            addLog("[提示] 账号可能已被学校侧临时锁定，先别重试")
+                            LoginFailDialog(
+                                title = "账号可能已被临时锁定",
+                                body = lockedHint(result)
+                            )
+                        } else {
+                            LoginFailDialog(
+                                title = "登录失败",
+                                body = failHint(result)
+                            )
+                        }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    addLog("[失败] 异常: ${e.javaClass.simpleName}: ${e.message}")
+                    AppLog.e("NativeLogin", "登录异常", e)
+                    cooldown = LOGIN_COOLDOWN_SECONDS
+                    failDialog = LoginFailDialog(
+                        title = "登录出错",
+                        body = "请求过程中出错：${e.javaClass.simpleName}\n\n" +
+                            "已暂停登录 $LOGIN_COOLDOWN_SECONDS 秒。\n" +
+                            "连着校园网的话，请先在浏览器完成上网认证；" +
+                            "挂了 VPN/代理请先关闭。"
+                    )
+                } finally {
+                    loading = false
+                }
+            }
+        }
+    }
+
+    if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+        !com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass().usesNavRail
+    ) {
+        val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        var lastFail by remember { mutableStateOf<LoginFailDialog?>(null) }
+        LaunchedEffect(failDialog) { if (failDialog != null) lastFail = failDialog }
+        com.bistu.allthebistu.ui.glasmio.GlasmioScrollPage(
+            title = "登录教务系统",
+            subtitle = "北京信息科技大学统一身份认证",
+            onBack = onClose,
+            bottomExtra = 28.dp,
+            spacing = 12.dp
+        ) {
+            Column {
+                io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle("统一身份认证")
+                io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                    io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        placeholder = "请输入学号",
+                        enabled = !loading && !success,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        )
+                    )
+                    io.github.neoruaa.glasmio.ui.GlasmioTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        placeholder = "请输入密码",
+                        enabled = !loading && !success,
+                        visualTransformation = if (showPassword) VisualTransformation.None
+                        else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        trailing = {
+                            com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                                text = if (showPassword) "隐藏" else "显示",
+                                onClick = { showPassword = !showPassword }
+                            )
+                        }
+                    )
+                }
+            }
+
+            io.github.neoruaa.glasmio.ui.GlasmioButton(
+                onClick = submitLogin,
+                enabled = !loading && !success && cooldown == 0,
+                emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (loading) {
+                    SmallLineLoadingIndicator(color = androidx.compose.ui.graphics.Color.White, width = 20.dp, height = 3.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("登录中…")
+                } else if (cooldown > 0) {
+                    Text("请先核对信息（${cooldown}s）")
+                } else {
+                    Text("登录")
+                }
+            }
+
+            if (success) {
+                com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                    text = "进入课表",
+                    onClick = onSuccess,
+                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                    size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Large,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (logs.isNotEmpty()) {
+                Column {
+                    io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle("执行日志")
+                    com.bistu.allthebistu.ui.glasmio.GlasmioWhiteCard(contentPadding = 14.dp) {
+                        logs.forEach { line ->
+                            Text(
+                                text = line,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                lineHeight = 14.sp,
+                                color = gColors.secondaryContent
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "说明：密码只在本机内存中用于 SM2 加密，不会保存、不会上传。",
+                style = io.github.neoruaa.glasmio.core.IosTypography.caption1,
+                color = gColors.secondaryContent,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
+        io.github.neoruaa.glasmio.ui.GlasmioAlertDialog(
+            onDismissRequest = { failDialog = null },
+            title = lastFail?.title.orEmpty(),
+            message = lastFail?.body,
+            visible = failDialog != null,
+            buttons = listOf(
+                io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec(
+                    label = "知道了",
+                    onClick = { failDialog = null },
+                    role = io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole.Cancel
+                )
+            )
+        )
+        return
     }
 
     Scaffold(
@@ -454,140 +692,7 @@ fun NativeLoginScreen(
 
             // ── 登录按钮 ──
             Button(
-                onClick = {
-                    if (username.isBlank() || password.isBlank()) {
-                        addLog("学号和密码不能为空")
-                        return@Button
-                    }
-                    // ── 测试账号：整套流程本地模拟，一个请求都不发 ──
-                    if (TestAccount.matches(username.trim(), password)) {
-                        loading = true
-                        logs = emptyList()
-                        scope.launch {
-                            val profile = TestAccount.newProfile()
-                            addLog("正在连接服务器…")
-                            delay(450)
-                            addLog("TLS 握手完成，SSO 会话已建立")
-                            delay(350)
-                            addLog("正在同步教务 / 一卡通 / 学业数据…")
-                            AuthHolder.setTestSession(context, profile)
-                            SettingsStore(context).setNickname(profile.nickname)
-                            delay(400)
-                            addLog("[完成] 登录成功（本地测试会话）")
-                            addLog("服务器: info.bistu.edu.cn · 已连接")
-                            addLog("学号 ${profile.studentNo}")
-                            addLog("${profile.college} · ${profile.major} · ${profile.className}")
-                            addLog("一卡通余额: ∞")
-                            success = true
-                            loading = false
-                            delay(450)
-                            onSuccess()
-                        }
-                        return@Button
-                    }
-                    loading = true
-                    logs = emptyList()
-                    scope.launch {
-                        try {
-                            addLog("正在建立 SSO 会话…")
-                            // 学号去掉首尾空白（复制粘贴常带空格）；
-                            // 密码不能 trim —— 有的密码本身就以空格开头/结尾，
-                            // 一 trim 就变成「密码错误」，而用户看不出问题在哪
-                            val result = auth.fullLogin(username.trim(), password)
-                            // 只取第一行：完整说明紧接着会在 ❌ 那行和弹窗里各出现一次，
-                            // 三处都贴全文只会把日志刷满
-                            addLog(
-                                "登录返回: code=${result.code} " +
-                                        result.message.lineSequence().first().take(40)
-                            )
-                            // 只在「会话没建立」这一种失败下才值得看 flowKey。
-                            // 服务端 500 时 flowKey 照样是几十个字符，打出来只会让人以为会话有问题
-                            if (result.code == BistuAuth.CODE_FLOWKEY_MISSING) {
-                                addLog(
-                                    "会话状态: flowKey " +
-                                            auth.getFlowKey().let {
-                                                if (it.isBlank()) "缺失" else "${it.length} 字符"
-                                            }
-                                )
-                            }
-
-                            if (result.isSuccess) {
-                                addLog("[完成] 统一身份认证登录成功！")
-
-                                // 立即验证能否拉课表。
-                                // 注意：这一步失败**不能**让整次登录算失败 ——
-                                // 校外连不上教务是常态（教务只对校园网开放），
-                                // 但 SSO 会话是有效的，存下来，连上校园网后能自动同步。
-                                if (result.jwxtReady) {
-                                    addLog("教务系统会话已建立，正在获取课表…")
-                                    runCatching { JwxtApi(auth).fetchSchedule() }
-                                        .onSuccess { schedule ->
-                                            addLog("[完成] 课表获取成功！")
-                                            addLog("共 ${schedule.courses.size} 条课程")
-                                            addLog("学生: ${schedule.studentName}")
-                                            addLog("班级: ${schedule.className}")
-                                            addLog("学期: ${schedule.termCode}")
-                                        }
-                                        .onFailure { e ->
-                                            addLog("[提示] 课表暂时没拉到：${LoadErrorText.describe(e)}")
-                                        }
-                                } else {
-                                    addLog("[提示] 已登录，但教务系统没连上")
-                                    addLog("提示: 教务系统只对校园网开放，校外请先连校园网或学校 VPN。")
-                                    addLog("登录状态已保存，连上校园网后打开 App 会自动同步。")
-                                }
-
-                                // 保存到全局并持久化，供主界面使用 & 下次免登录
-                                AuthHolder.setAuth(auth, context)
-                                // 记住学号（只记学号，不保存密码）
-                                SessionStore(context).saveUsername(username.trim())
-                                addLog("[完成] 会话已保存，下次启动免登录")
-                                success = true
-                            } else {
-                                addLog("[失败] ${result.friendlyMessage}")
-                                when {
-                                    // 学校那边挂了：网络类建议全是误导，直接说清楚
-                                    result.code == BistuAuth.CODE_SSO_UNAVAILABLE ->
-                                        addLog("提示: 这不是你的账号被限制，也和校园网/VPN 无关；过几分钟再试即可")
-                                    result.isSessionIssue ->
-                                        addLog("提示: 若连校园网，请先在浏览器完成上网认证；关闭 VPN/代理后再试")
-                                }
-                                // 任何一次失败都强制停手 10 秒，并弹窗说清该核对什么；
-                                // 但学校服务端故障时凭证压根没发出去，没必要罚等
-                                cooldown = if (result.code == BistuAuth.CODE_SSO_UNAVAILABLE) 0
-                                else LOGIN_COOLDOWN_SECONDS
-                                failDialog = if (result.isLocked) {
-                                    addLog("[提示] 账号可能已被学校侧临时锁定，先别重试")
-                                    LoginFailDialog(
-                                        title = "账号可能已被临时锁定",
-                                        body = lockedHint(result)
-                                    )
-                                } else {
-                                    LoginFailDialog(
-                                        title = "登录失败",
-                                        body = failHint(result)
-                                    )
-                                }
-                            }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            addLog("[失败] 异常: ${e.javaClass.simpleName}: ${e.message}")
-                            AppLog.e("NativeLogin", "登录异常", e)
-                            // 异常也算一次失败：同样停 10 秒，避免手快一直戳
-                            cooldown = LOGIN_COOLDOWN_SECONDS
-                            failDialog = LoginFailDialog(
-                                title = "登录出错",
-                                body = "请求过程中出错：${e.javaClass.simpleName}\n\n" +
-                                        "已暂停登录 $LOGIN_COOLDOWN_SECONDS 秒。\n" +
-                                        "连着校园网的话，请先在浏览器完成上网认证；" +
-                                        "挂了 VPN/代理请先关闭。"
-                            )
-                        } finally {
-                            loading = false
-                        }
-                    }
-                },
+                onClick = submitLogin,
                 enabled = !loading && !success && cooldown == 0,
                 modifier = Modifier.fillMaxWidth()
             ) {

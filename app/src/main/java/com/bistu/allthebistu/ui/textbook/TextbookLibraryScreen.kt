@@ -116,6 +116,145 @@ fun TextbookLibraryScreen(
 
     val context = LocalContext.current
 
+    // 手机端 Glasmio：走原生 GlasmioScrollPage + GlasmioGroupedList + GlasmioMenu（保留 LinearProgressIndicator）
+    if (com.bistu.allthebistu.ui.theme.LocalUiStyle.current == com.bistu.allthebistu.ui.theme.UiStyle.GLASMIO &&
+        !currentWindowWidthClass().usesNavRail
+    ) {
+        val gColors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        val grouped = remember(textbooks) { groupByCourse(textbooks) }
+        com.bistu.allthebistu.ui.glasmio.GlasmioScrollPage(
+            title = "电子课本",
+            subtitle = "共 ${textbooks.size} 本 PDF",
+            onBack = if (showBack) onBack else null,
+            bottomExtra = 28.dp,
+            spacing = 12.dp,
+            trailing = {
+                com.bistu.allthebistu.ui.glasmio.GlassIconButton(
+                    systemName = "plus",
+                    contentDescription = "导入 PDF",
+                    onClick = { picker.launch(arrayOf("application/pdf")) }
+                )
+            }
+        ) {
+            if (importingName.isNotEmpty() || importTotal > 0) {
+                com.bistu.allthebistu.ui.glasmio.GlasmioWhiteCard(contentPadding = 16.dp) {
+                    Text(
+                        text = if (importingName.isNotEmpty()) "正在导入：$importingName"
+                        else "导入完成 $importDone / $importTotal",
+                        style = io.github.neoruaa.glasmio.core.IosTypography.footnote,
+                        color = gColors.secondaryContent,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (importTotal > 0) {
+                        com.bistu.allthebistu.ui.glasmio.GlasmioLinearProgress(
+                            fraction = importDone.toFloat() / importTotal
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = gColors.accent
+                        )
+                    }
+                }
+            }
+            if (textbooks.isEmpty()) {
+                com.bistu.allthebistu.ui.glasmio.GlasmioWhiteCard(contentPadding = 24.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "还没有导入电子课本",
+                            style = io.github.neoruaa.glasmio.core.IosTypography.headline,
+                            color = gColors.content
+                        )
+                        Text(
+                            text = "导入本机 PDF 教材后会按课程名自动归类，支持记忆阅读进度。",
+                            style = io.github.neoruaa.glasmio.core.IosTypography.footnote,
+                            color = gColors.secondaryContent
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                            text = "导入 PDF 教材",
+                            onClick = { picker.launch(arrayOf("application/pdf")) },
+                            emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent
+                        )
+                    }
+                }
+            } else {
+                grouped.forEach { (course, books) ->
+                    Column {
+                        io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle(
+                            course.ifBlank { "未分类" }
+                        )
+                        io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+                            books.forEachIndexed { index, book ->
+                                var menuOpen by remember(book.id) { mutableStateOf(false) }
+                                io.github.neoruaa.glasmio.ui.GlasmioListRow(
+                                    title = book.title,
+                                    subtitle = buildString {
+                                        if (book.pageCount > 0) append("读到 ${book.lastPage + 1}/${book.pageCount} 页")
+                                        else append("PDF 教材")
+                                    },
+                                    showTopSeparator = index > 0,
+                                    showDisclosure = false,
+                                    onClick = { onOpen(book) },
+                                    trailing = {
+                                        io.github.neoruaa.glasmio.ui.GlasmioMenu(
+                                            expanded = menuOpen,
+                                            onExpandedChange = { menuOpen = it },
+                                            itemCount = 2,
+                                            anchor = { open ->
+                                                io.github.neoruaa.glasmio.ui.GlasmioIconButton(
+                                                    onClick = open,
+                                                    size = 34.dp
+                                                ) {
+                                                    io.github.neoruaa.glasmio.icons.SfIcon(
+                                                        systemName = "ellipsis",
+                                                        contentDescription = "更多",
+                                                        size = 16.dp
+                                                    )
+                                                }
+                                            }
+                                        ) { backdrop, close ->
+                                            io.github.neoruaa.glasmio.ui.GlasmioMenuItem(
+                                                title = "阅读",
+                                                onClick = {
+                                                    close()
+                                                    onOpen(book)
+                                                },
+                                                systemName = "square.stack",
+                                                backdrop = backdrop
+                                            )
+                                            io.github.neoruaa.glasmio.ui.GlasmioMenuItem(
+                                                title = "删除",
+                                                onClick = {
+                                                    close()
+                                                    onDelete(book)
+                                                    Toast.makeText(
+                                                        context,
+                                                        "已删除《${book.title}》",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                },
+                                                systemName = "trash",
+                                                destructive = true,
+                                                backdrop = backdrop
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -446,22 +446,26 @@ fun GlasmioWhiteCard(
 @Composable
 fun GlasmioWallpaperHeroCard(
     modifier: Modifier = Modifier,
+    height: Dp = 188.dp,
     outerShape: Shape = ContinuousRoundedRectangle(28.dp),
     innerShape: Shape = ContinuousRoundedRectangle(22.dp),
     innerInset: Dp = 14.dp,
-    innerPadding: Dp = 18.dp,
+    innerPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDark = GlasmioTheme.colors.isDark
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     GlasmioBackdropHost(
         modifier = modifier
             .fillMaxWidth()
+            .height(height * fontScale)
             .clip(outerShape),
         sampledContent = { GlasmioBackdropLayer(isDark = isDark) },
         overlayContent = {
             GlassSurface(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .fillMaxWidth()
                     .padding(innerInset),
                 shape = innerShape,
