@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bistu.allthebistu.ui.adaptive.currentWindowWidthClass
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.glass.navigationGlassBackground
 import io.github.neoruaa.glasmio.glass.rememberNavigationInnerShadows
 import kotlinx.coroutines.launch
@@ -152,6 +154,7 @@ fun Modifier.styleCard(
  */
 private fun Modifier.glasmioGlassCardSurface(shape: Shape): Modifier = composed {
     val colors = GlasmioTheme.colors
+    val appearance = LocalGlassAppearance.current
     val backdrop = LocalGlassBackdrop.current
     val innerShadows = rememberNavigationInnerShadows(true)
     val scope = rememberCoroutineScope()
@@ -204,7 +207,10 @@ private fun Modifier.glasmioGlassCardSurface(shape: Shape): Modifier = composed 
             navigationMaterial = true,
             innerShadows = innerShadows,
             isDark = colors.isDark,
-            pressProgressState = pressState
+            pressProgressState = pressState,
+            appearance = appearance,
+            opticalHighlightBoost = if (colors.isDark) 0.16f else 0.24f,
+            material = NavigationGlassMaterial.RegularMedium
         )
 }
 

@@ -36,8 +36,8 @@ fun RememberGlasmioWallpaperPage(enabled: Boolean = true) {
 }
 
 /**
- * Glasmio 玻璃下方的采样源：手机端铺奶白底柔光彩带壁纸（浅色 glasmio_bg_light /
- * 深色 glasmio_bg_dark），让每张玻璃卡都有干净通透的色彩与光影可折射；
+ * Glasmio 玻璃下方的采样源：手机端铺 3D 雕塑折光壁纸（浅色珍珠雾白+海青折面 glasmio_bg_light /
+ * 深色黑曜石钛蓝折面 glasmio_bg_dark），提供清晰光弧与明暗对比供液态玻璃折射与高光显色；
  * 非手机宽度保持 groupedBackground 平底（平板布局已回退，不随手机改动）。
  */
 @Composable

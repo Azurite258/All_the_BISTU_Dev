@@ -615,7 +615,7 @@ fun GlasmioEmptyRoomSheet(
     val colors = GlasmioTheme.colors
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
-        skipPartiallyExpanded = true,
+        skipPartiallyExpanded = false,
         fitContent = true,
         title = "空教室",
         topBar = {
@@ -761,28 +761,6 @@ fun GlasmioEmptyRoomSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GlasmioChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = GlasmioTheme.colors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) colors.accent.copy(alpha = 0.16f)
-                else colors.secondaryContent.copy(alpha = 0.08f)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(
-            text = label,
-            style = IosTypography.subheadline,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) colors.accent else colors.content
-        )
     }
 }
 

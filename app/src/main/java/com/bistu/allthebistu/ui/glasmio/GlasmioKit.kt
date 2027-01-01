@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +35,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +71,15 @@ import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
+import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioOverscrollHost
+import io.github.neoruaa.glasmio.scaffold.GlasmioVerticalScrollBar
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
 import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
@@ -220,13 +227,15 @@ fun <T> GlasmioSegmented(
 }
 
 /**
- * 液态玻璃卡片（GlassSurface）：折射 + 内高光 + 阴影 + 按压弹性形变与高光反馈。
+ * 液态玻璃卡片（GlassSurface）：原生 Medium 折射曲线 + 边缘高光增强 + 内阴影 + 按压弹性形变。
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = GlasmioCardShape,
     emphasis: GlassEmphasis = GlassEmphasis.Regular,
+    material: NavigationGlassMaterial? = NavigationGlassMaterial.RegularMedium,
+    opticalHighlightBoost: Float = 0.20f,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = 18.dp,
     contentAlignment: Alignment = Alignment.TopStart,
@@ -236,6 +245,8 @@ fun GlassCard(
         modifier = modifier,
         shape = shape,
         emphasis = emphasis,
+        material = material,
+        opticalHighlightBoost = if (emphasis == GlassEmphasis.Regular) opticalHighlightBoost else 0f,
         onClick = onClick,
         contentAlignment = contentAlignment
     ) {
@@ -249,12 +260,13 @@ fun GlassCard(
     }
 }
 
-/** 玻璃卡片（GlassSurface），Medium 材质用于浮层卡片，更清透。 */
+/** 玻璃卡片（GlassSurface），RegularMedium 原生浮层材质，高光与边缘折光更立体。 */
 @Composable
 fun GlassSurfaceCard(
     modifier: Modifier = Modifier,
     shape: Shape = ContinuousRoundedRectangle(32.dp),
-    material: NavigationGlassMaterial? = null,
+    material: NavigationGlassMaterial? = NavigationGlassMaterial.RegularMedium,
+    opticalHighlightBoost: Float = 0.22f,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = 20.dp,
     contentAlignment: Alignment = Alignment.TopStart,
@@ -265,7 +277,8 @@ fun GlassSurfaceCard(
         shape = shape,
         onClick = onClick,
         contentAlignment = contentAlignment,
-        material = material
+        material = material,
+        opticalHighlightBoost = opticalHighlightBoost
     ) {
         Column(
             modifier = Modifier
@@ -273,6 +286,141 @@ fun GlassSurfaceCard(
                 .padding(contentPadding),
             content = content
         )
+    }
+}
+
+/**
+ * 液态玻璃分组列表：外层用 [GlassSurface] 提供真实折射/高光，内层用原生 [GlasmioGroupedList]（framed = false）
+ * 提供标准的 iOS 26 52dp 行高、图标对齐、内嵌发丝分隔线与列表语义，避免不透明白卡遮住壁纸。
+ */
+@Composable
+fun GlassGroupedList(
+    modifier: Modifier = Modifier,
+    shape: Shape = ContinuousRoundedRectangle(26.dp),
+    material: NavigationGlassMaterial = NavigationGlassMaterial.RegularMedium,
+    opticalHighlightBoost: Float = 0.18f,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        material = material,
+        opticalHighlightBoost = opticalHighlightBoost,
+        contentAlignment = Alignment.TopStart
+    ) {
+        GlasmioGroupedList(framed = false, content = content)
+    }
+}
+
+/**
+ * 手机端 Glasmio 标准页面骨架：
+ * - [GlasmioOverscrollHost] 原生橡皮筋回弹
+ * - 滚动折叠 [GlasmioLargeTitle]（56dp 收起 / 24dp 展开阈值弹簧）
+ * - 顶部 [progressiveBlurBackdrop] 渐进模糊条 + compact 居中标题淡入
+ * - 可选圆形玻璃返回键 + 右侧操作按钮
+ * - 右侧原生 [GlasmioVerticalScrollBar] 可拖拽滚动条
+ * - 背景保持完全透明，直接透出根层 [GlasmioBackdropLayer] 壁纸供玻璃折射
+ */
+@Composable
+fun GlasmioScrollPage(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    bottomExtra: Dp = 24.dp,
+    spacing: Dp = IosCardGroupSpacing,
+    scrollState: ScrollState = rememberScrollState(),
+    trailing: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = GlasmioTheme.colors
+    val backdrop = LocalGlassBackdrop.current
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = rememberContentBottomInset(extra = bottomExtra)
+    val headerBlurActive by remember(scrollState) { derivedStateOf { scrollState.value > 8 } }
+    val hasTopNavRow = onBack != null
+
+    GlasmioOverscrollHost(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = IosPageHorizontalPadding,
+                        end = IosPageHorizontalPadding,
+                        top = statusTop + if (hasTopNavRow) 58.dp else 6.dp,
+                        bottom = bottom
+                    ),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                GlasmioLargeTitle(
+                    title = title,
+                    subtitle = subtitle,
+                    scrollState = scrollState,
+                    trailing = if (hasTopNavRow) ({}) else trailing
+                )
+                content()
+            }
+
+            // 顶部渐进模糊背景（滚动离开顶部时平滑淡入）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(statusTop + 58.dp)
+                    .progressiveBlurBackdrop(
+                        backdrop = backdrop,
+                        active = headerBlurActive,
+                        alpha = { (scrollState.value / 110f).coerceIn(0f, 1f) }
+                    )
+            )
+
+            // 固定顶栏：左侧返回玻璃圆钮（子页）+ 居中折叠小标题 + 右侧玻璃动作
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .height(54.dp)
+                    .padding(horizontal = 16.dp)
+            ) {
+                if (onBack != null) {
+                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                        GlassIconButton(
+                            symbol = SfSymbol.ChevronBack,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                            iconSize = 18.dp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        content = trailing
+                    )
+                }
+                Text(
+                    text = title,
+                    style = IosTypography.headline,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .graphicsLayer {
+                            alpha = ((scrollState.value - 80f) / 48f).coerceIn(0f, 1f)
+                        }
+                )
+            }
+
+            // 右侧原生可拖拽滚动条
+            GlasmioVerticalScrollBar(
+                state = scrollState,
+                modifier = Modifier.align(Alignment.CenterEnd),
+                trackPadding = PaddingValues(top = statusTop + 58.dp, bottom = bottom)
+            )
+        }
     }
 }
 
@@ -407,24 +555,26 @@ fun GlassPillButton(
     }
 }
 
-/** 小胶囊标签（「沙河馆」「今天」这类），跟随玻璃主题取色。 */
+/** 小胶囊标签（「沙河馆」「查询」「今天」这类），浅色加轻白雾底衬托高对比度，跟随玻璃主题取色。 */
 @Composable
 fun GlassTag(
     text: String,
     modifier: Modifier = Modifier,
     tint: Color = GlasmioTheme.colors.accent
 ) {
+    val isDark = GlasmioTheme.colors.isDark
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(tint.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .background(if (isDark) tint.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.72f))
+            .background(if (isDark) Color.Transparent else tint.copy(alpha = 0.12f))
+            .padding(horizontal = 9.dp, vertical = 3.5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             style = IosTypography.caption2,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             color = tint,
             maxLines = 1
         )
@@ -535,6 +685,8 @@ fun GlasmioChoicePill(
         modifier = modifier.heightIn(min = 34.dp),
         shape = RoundedCornerShape(50),
         emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
+        material = NavigationGlassMaterial.RegularSmall,
+        opticalHighlightBoost = if (selected) 0f else 0.18f,
         onClick = onClick
     ) {
         Text(

@@ -133,10 +133,11 @@ fun Study1Theme(
         }
         val glasmioScheme = glasmioColorScheme(darkTheme, glasmioAccent)
         val glasmioColors = defaultGlassColors(darkTheme, glasmioAccent)
-        // 手机端：浅色低 diffusion 保持通透，深色高 diffusion 引入烟熏黑 Tint 压暗底纹；平板维持默认不动。
+        // 手机端：浅色低 diffusion（0.28）保持清透同时在深青蓝波折区托住黑字可读性，
+        // 深色高 diffusion（0.72）出烟熏黑曜石 Tint 压暗底纹；平板维持默认不动。
         val glasmioAppearance = remember(widthDp, darkTheme) {
             if (widthDp < 600) {
-                GlassAppearance(glassDiffusion = if (darkTheme) 0.76f else 0.22f)
+                GlassAppearance(glassDiffusion = if (darkTheme) 0.72f else 0.28f)
             } else {
                 GlassAppearance()
             }

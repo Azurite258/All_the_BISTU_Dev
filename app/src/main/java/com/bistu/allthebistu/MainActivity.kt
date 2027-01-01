@@ -1076,6 +1076,58 @@ private fun LoginPromptBar(
     onDismiss: () -> Unit,
     onHeightChange: (Int) -> Unit = {}
 ) {
+    val isGlasmioPhone = LocalUiStyle.current == UiStyle.GLASMIO &&
+        !currentWindowWidthClass().usesNavRail
+    if (isGlasmioPhone) {
+        val colors = io.github.neoruaa.glasmio.core.GlasmioTheme.colors
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { onHeightChange(it.height) }
+                .padding(horizontal = 16.dp)
+        ) {
+            com.bistu.allthebistu.ui.glasmio.GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = com.kyant.capsule.ContinuousRoundedRectangle(26.dp),
+                contentPadding = 14.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "还没登录",
+                            style = io.github.neoruaa.glasmio.core.IosTypography.subheadline,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.content
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "登录后可同步真实课表，要去登录吗？",
+                            style = io.github.neoruaa.glasmio.core.IosTypography.caption1,
+                            maxLines = 2,
+                            color = colors.secondaryContent
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    com.bistu.allthebistu.ui.glasmio.GlasmioTextAction(
+                        text = "稍后",
+                        onClick = onDismiss,
+                        color = colors.secondaryContent
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    com.bistu.allthebistu.ui.glasmio.GlassPillButton(
+                        text = "去登录",
+                        onClick = onLogin,
+                        emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Prominent,
+                        size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Small
+                    )
+                }
+            }
+        }
+        return
+    }
     // 圆角跟卡片令牌走（26.29）：所有卡片一律 22dp，和小米设置一致
     val shape = RoundedCornerShape(LocalUiMetrics.current.cardRadius)
     Row(

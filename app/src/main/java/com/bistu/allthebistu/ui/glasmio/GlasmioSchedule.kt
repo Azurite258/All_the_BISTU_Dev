@@ -58,6 +58,7 @@ import com.bistu.allthebistu.ui.schedule.ScheduleGridHeader
 import com.bistu.allthebistu.ui.schedule.ScheduleUiState
 import com.bistu.allthebistu.ui.schedule.TERM_START_DATE
 import com.bistu.allthebistu.ui.theme.LocalUiMetrics
+import com.bistu.allthebistu.ui.theme.rememberContentBottomInset
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosTypography
@@ -406,11 +407,12 @@ private fun GlasmioScheduleContent(
                     isCurrentWeek = isCurrentWeek,
                     onWeekChange = { currentWeek = it }
                 )
+                val scheduleBottomInset = rememberContentBottomInset()
                 gridCard(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(bottom = m.contentBottom)
+                        .padding(bottom = scheduleBottomInset)
                 )
             }
             PullToRefreshDefaults.Indicator(
